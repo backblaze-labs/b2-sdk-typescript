@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "testing_types": [
+    {
+      "testing_type": "unit_testing",
+      "declarations": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "job": "test-fast"
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "job": "test-slow"
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "job": "coverage"
+        }
+      ],
+      "coverage_reports": [
+        {
+          "path": "coverage-summary.json",
+          "format": "istanbul-summary"
+        }
+      ]
+    },
+    {
+      "testing_type": "integration_testing",
+      "declarations": [
+        {
+          "path": ".github/workflows/integration.yml",
+          "job": "integration"
+        }
+      ],
+      "coverage_reports": []
+    },
+    {
+      "testing_type": "contract_testing",
+      "declarations": [
+        {
+          "path": ".github/workflows/integration.yml",
+          "job": "partner-backup-live-contracts"
+        }
+      ],
+      "coverage_reports": []
+    },
+    {
+      "testing_type": "compatibility_testing",
+      "declarations": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "job": "test-bun"
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "job": "test-browser"
+        }
+      ],
+      "coverage_reports": []
+    },
+    {
+      "testing_type": "build_verification",
+      "declarations": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "job": "build"
+        }
+      ],
+      "coverage_reports": []
+    },
+    {
+      "testing_type": "static_security_analysis",
+      "declarations": [
+        {
+          "path": ".github/workflows/security.yml",
+          "job": "dependency-audit"
+        }
+      ],
+      "coverage_reports": []
+    }
+  ]
+}
