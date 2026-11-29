@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { chmod, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -295,17 +295,28 @@ describe('FileAccountInfo', () => {
   })
 
   it.skipIf(process.platform === 'win32')(
-    'creates and tightens the credential directory to mode 0700',
+    'creates a new credential directory with mode 0700',
     async () => {
       const directory = join(tempDir, 'credentials')
-      const first = new FileAccountInfo(join(directory, 'auth.json'))
-      first.setAuth(makeCachedAuth())
-      await first.flushed()
+      const accountInfo = new FileAccountInfo(join(directory, 'auth.json'))
+      accountInfo.setAuth(makeCachedAuth())
+      await accountInfo.flushed()
       expect((await stat(directory)).mode & 0o777).toBe(0o700)
+    },
+  )
+
+  it.skipIf(process.platform === 'win32')(
+    'does not change the mode of an existing parent directory',
+    async () => {
+      const directory = join(tempDir, 'shared')
+      await mkdir(directory, { mode: 0o755 })
       await chmod(directory, 0o755)
-      first.setAuth(makeCachedAuth())
-      await first.flushed()
-      expect((await stat(directory)).mode & 0o777).toBe(0o700)
+      const authPath = join(directory, 'auth.json')
+      const accountInfo = new FileAccountInfo(authPath)
+      accountInfo.setAuth(makeCachedAuth())
+      await accountInfo.flushed()
+      expect((await stat(directory)).mode & 0o777).toBe(0o755)
+      expect((await stat(authPath)).mode & 0o777).toBe(0o600)
     },
   )
 
