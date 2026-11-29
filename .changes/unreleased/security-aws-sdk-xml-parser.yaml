@@ -1,0 +1,3 @@
+kind: Security
+body: "The lockfile resolves a patched @aws-sdk/client-s3 subtree that no longer pulls in fast-xml-parser, closing a low-severity quadratic-CPU advisory (<= 5.11.2) on the optional S3 path. No SDK source or API change."
+time: 2026-11-29T00:00:00Z
