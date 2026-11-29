@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { chmod, mkdir, open, readFile, rename, rm } from 'node:fs/promises'
+import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { AuthorizeAccountResponse } from '../types/auth.ts'
 import type { BucketId } from '../types/ids.ts'
@@ -211,8 +211,8 @@ export class FileAccountInfo implements AccountInfo, AuthContextAwareAccountInfo
   /**
    * Constructs a `FileAccountInfo` bound to a JSON file on disk. The file is
    * created on the first `setAuth` write; reading it back happens via
-   * {@link load}. Writes set the containing directory's mode to `0o700`,
-   * including when it already exists, so use a dedicated directory.
+   * {@link load}. The file is written `0o600`; directories
+   * created for it use `0o700`, and an existing parent directory is left unchanged.
    *
    * @param path - Absolute path to the JSON file that backs this account info.
    * @param options - Optional discard and write-error observers.
@@ -347,8 +347,8 @@ export class FileAccountInfo implements AccountInfo, AuthContextAwareAccountInfo
   private async writePrivateFileAtomically(contents: string): Promise<void> {
     const dir = dirname(this.path)
     const tempPath = join(dir, `.${basename(this.path)}.${process.pid}.${randomUUID()}.tmp`)
+    // The mode applies only to directories created here; never chmod an existing parent.
     await mkdir(dir, { recursive: true, mode: PRIVATE_DIRECTORY_MODE })
-    await chmod(dir, PRIVATE_DIRECTORY_MODE)
 
     try {
       const handle = await open(tempPath, 'wx', PRIVATE_FILE_MODE)
