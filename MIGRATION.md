@@ -1,5 +1,29 @@
 # Migration guide
 
+## v0.6.1: Large-file finish errors
+
+### Before
+
+A 5xx response while finishing a large file rejected with a `B2Error` (for
+example status 503), so `error instanceof B2Error && error.status >= 500`
+matched it.
+
+### After
+
+Such failures reject with `FinishLargeFileResponseBodyError`, which does not
+extend `B2Error`. The original `B2Error` is available in `error.cause`. The
+outcome is ambiguous, so the large file is not cancelled automatically; check
+its state before retrying.
+
+```ts
+import { B2Error, FinishLargeFileResponseBodyError } from '@backblaze-labs/b2-sdk'
+
+function finishStatus(error: unknown): number | undefined {
+  const source = error instanceof FinishLargeFileResponseBodyError ? error.cause : error
+  return source instanceof B2Error ? source.status : undefined
+}
+```
+
 ## v0.6.0: Authorization-response persistence and HTTPS URLs
 
 ### Before
