@@ -40,6 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: read # reads the latest live B2 run (integration.yml)
       contents: read
       issues: read
     outputs:
@@ -66,6 +67,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/verify-release-milestone.mjs "$REF"
+      # Pull requests test against the b2-simulator; real B2 runs weekly or by
+      # dispatch (integration.yml). Hold the release unless the latest live run
+      # on main is green, recent, and includes the inspected release commit.
+      # Otherwise dispatch `Integration (real B2)` on main, wait for green, then
+      # rerun this workflow.
+      - name: Verify a recent green live B2 run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_COMMIT: ${{ steps.signature.outputs.commit }}
+        run: node scripts/verify-live-b2-run.mjs "$RELEASE_COMMIT"
 
   security:
     name: Release security triage
@@ -102,12 +113,35 @@ jobs:
     env:
       REF: ${{ github.event_name == 'workflow_dispatch' && (startsWith(inputs.tag, 'refs/tags/') && inputs.tag || format('refs/tags/{0}', inputs.tag)) || github.ref }}
     steps:
+      # `pnpm test` runs files against the standalone b2-simulator, a private
+      # repository read with a read-only deploy key. The key is used here, before
+      # the release commit is checked out, so no code from that commit runs while
+      # the key is in reach. The commit repeats SIMULATOR_PIN in
+      # scripts/b2-simulator/pin.mjs (a test keeps the two equal) and is checked
+      # against it below. The checkout moves out of the workspace because the
+      # release checkout empties the workspace.
+      - name: Check out the pinned b2-simulator
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: backblaze-labs/b2-simulator
+          ref: 4052c6f8f45350486460d19bc796866cbdcdd3bc
+          ssh-key: ${{ secrets.SIMULATOR_DEPLOY_KEY }}
+          persist-credentials: false
+          path: .b2-simulator
+      - name: Move the b2-simulator out of the workspace
+        id: simulator
+        run: |
+          mv "$GITHUB_WORKSPACE/.b2-simulator" "$RUNNER_TEMP/b2-simulator"
+          echo "dir=$RUNNER_TEMP/b2-simulator" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Install pnpm
+        shell: bash
+        run: npm install --global --ignore-scripts "pnpm@$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '').split('+')[0]")"
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -136,7 +170,20 @@ jobs:
       # an unverified state can't publish a broken build.
       - run: pnpm lint
       - run: pnpm typecheck
+      - name: Verify the b2-simulator revision
+        env:
+          B2SIM_DIR: ${{ steps.simulator.outputs.dir }}
+        run: |
+          checked_out="$(git -C "$B2SIM_DIR" rev-parse HEAD)"
+          pinned="$(node scripts/b2-simulator/pin.mjs)"
+          if [ "$checked_out" != "$pinned" ]; then
+            echo "::error::This workflow checked out b2-simulator $checked_out, but the release commit's scripts/b2-simulator/pin.mjs pins $pinned. The workflow file and the tag disagree, which happens when a tag made before a pin bump is dispatched from another ref; dispatch the workflow from the tag itself."
+            exit 1
+          fi
+          test -z "$(git -C "$B2SIM_DIR" status --short)"
       - run: pnpm test
+        env:
+          B2SIM_DIR: ${{ steps.simulator.outputs.dir }}
       - name: Build release artifact
         run: pnpm run build:release
       - name: Assert release User-Agent channel
@@ -187,7 +234,9 @@ jobs:
           persist-credentials: false
           ref: ${{ github.sha }}
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Install pnpm
+        shell: bash
+        run: npm install --global --ignore-scripts "pnpm@$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '').split('+')[0]")"
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
