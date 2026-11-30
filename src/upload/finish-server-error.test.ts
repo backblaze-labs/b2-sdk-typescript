@@ -64,11 +64,16 @@ describe('finish response classification', () => {
         () => undefined,
         (err: unknown) => err,
       )
-    expect(error).toBeInstanceOf(FinishLargeFileResponseBodyError)
-    expect(error).toMatchObject({ bucketId: bucket.id, fileName: 'finish.bin', cause: { status } })
+    // Error type is unchanged from 0.6.0: callers matching on B2Error + status keep working.
+    expect(error).toBeInstanceOf(B2Error)
+    expect(error).not.toBeInstanceOf(FinishLargeFileResponseBodyError)
+    expect(error).toMatchObject({ status })
     expect(requests.some((url) => url.includes('b2_cancel_large_file'))).toBe(false)
     expect(cleanup).toHaveLength(1)
-    expect(cleanup[0]).toMatchObject({ reason: 'finish-ambiguous' })
+    expect(cleanup[0]).toMatchObject({
+      reason: 'finish-ambiguous',
+      error: { bucketId: bucket.id, fileName: 'finish.bin', cause: error },
+    })
     expect(await readStream((await bucket.file('finish.bin').download()).body)).toEqual(payload)
   })
 
