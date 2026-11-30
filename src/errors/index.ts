@@ -836,9 +836,13 @@ export class UploadResponseBodyError extends Error {
 }
 
 /**
- * Thrown when the outcome of `b2_finish_large_file` is ambiguous, including an
- * unreadable response body, a network failure, or a server error. The large file
- * may already be committed, so high-level upload paths do not cancel it.
+ * Thrown when the outcome of `b2_finish_large_file` is ambiguous: an unreadable
+ * response body, a network failure, a timeout, or an abort. The large file may
+ * already be committed, so high-level upload paths do not cancel it.
+ *
+ * A 5xx response from finish rejects with the original {@link B2Error} instead
+ * (cancel is skipped the same way). This class still appears as the `error` of
+ * the `finish-ambiguous` cleanup event, with `cause` set to that `B2Error`.
  */
 export class FinishLargeFileResponseBodyError extends Error {
   /** Ambiguous large file ID that may already be committed server-side. */
