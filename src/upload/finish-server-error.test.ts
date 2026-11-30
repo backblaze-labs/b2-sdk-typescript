@@ -130,7 +130,10 @@ describe('finish response classification', () => {
 
   // Finish commits server-side but the caller sees a 5xx, on the stream and copy paths.
   async function ambiguousFinishClient() {
-    const sim = new B2Simulator({ minimumPartSize: 100_000, recommendedPartSize: 100_000 })
+    const sim = await resetRemoteSimulator({
+      minimumPartSize: 100_000,
+      recommendedPartSize: 100_000,
+    })
     const inner = sim.transport()
     const requests: string[] = []
     let failFinish = false
@@ -145,6 +148,7 @@ describe('finish response classification', () => {
       },
     }
     const client = new B2Client({
+      realm: sim.realm,
       applicationKeyId: 'k',
       applicationKey: 'k',
       transport,
