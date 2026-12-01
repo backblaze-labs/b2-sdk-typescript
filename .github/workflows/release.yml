@@ -2,12 +2,12 @@ name: Release
 
 # Tag-driven release. pnpm owns package versions; its version hook asks Changie
 # to batch fragments for that exact version. Prepare with --no-git-tag-version
-# in a release PR, then sign/tag the approved merge commit (see RELEASE.md).
+# in a release PR, then tag the approved merge commit (see RELEASE.md).
 # Publishing keeps npm OIDC trusted publishing and provenance.
 #
-# ENFORCE_SIGNED_TAGS defaults off while maintainers enroll public signing keys.
-# Signature failures warn in that phase; security triage and milestone readiness
-# remain required. The inspected tag commit must equal the immutable event SHA.
+# Release tags are annotated but not signed (Backblaze/blazer#605). Security
+# triage and milestone readiness remain required. The inspected tag commit must
+# equal the immutable event SHA.
 
 on:
   push:
@@ -44,7 +44,7 @@ jobs:
       contents: read
       issues: read
     outputs:
-      commit: ${{ steps.signature.outputs.commit }}
+      commit: ${{ steps.tag.outputs.commit }}
     env:
       REF: ${{ github.event_name == 'workflow_dispatch' && (startsWith(inputs.tag, 'refs/tags/') && inputs.tag || format('refs/tags/{0}', inputs.tag)) || github.ref }}
     steps:
@@ -58,10 +58,8 @@ jobs:
         with:
           node-version: 22.22.2
           package-manager-cache: false
-      - name: Verify maintainer tag signature
-        id: signature
-        env:
-          ENFORCE_SIGNED_TAGS: ${{ vars.ENFORCE_SIGNED_TAGS }}
+      - name: Verify release tag
+        id: tag
         run: node scripts/verify-release-tag.mjs "$REF"
       - name: Verify release milestone readiness
         env:
@@ -75,7 +73,7 @@ jobs:
       - name: Verify a recent green live B2 run
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_COMMIT: ${{ steps.signature.outputs.commit }}
+          RELEASE_COMMIT: ${{ steps.tag.outputs.commit }}
         run: node scripts/verify-live-b2-run.mjs "$RELEASE_COMMIT"
 
   security:
