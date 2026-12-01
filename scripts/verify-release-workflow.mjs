@@ -286,14 +286,17 @@ function needs(body, name) {
     .includes(name)
 }
 
+if (workflow.includes('ENFORCE_SIGNED_TAGS')) {
+  errors.push('release.yml must not reference ENFORCE_SIGNED_TAGS; release tags are not signed.')
+}
+
 if (releasePolicyJob !== '') {
   for (const snippet of [
     'node scripts/verify-release-tag.mjs',
     'node scripts/verify-release-milestone.mjs',
     `ref: \${{ github.event.repository.default_branch }}`,
     'fetch-depth: 0',
-    `ENFORCE_SIGNED_TAGS: \${{ vars.ENFORCE_SIGNED_TAGS }}`,
-    `commit: \${{ steps.signature.outputs.commit }}`,
+    `commit: \${{ steps.tag.outputs.commit }}`,
   ]) {
     if (!releasePolicyJob.includes(snippet))
       errors.push(`release.yml release-policy must include ${snippet}.`)
@@ -304,7 +307,7 @@ if (releasePolicyJob !== '') {
     )
   }
   if (
-    !releasePolicyJob.includes(`RELEASE_COMMIT: \${{ steps.signature.outputs.commit }}`) ||
+    !releasePolicyJob.includes(`RELEASE_COMMIT: \${{ steps.tag.outputs.commit }}`) ||
     !releasePolicyJob.includes('node scripts/verify-live-b2-run.mjs "$RELEASE_COMMIT"')
   ) {
     errors.push(
