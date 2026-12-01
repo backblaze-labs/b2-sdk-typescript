@@ -75,6 +75,10 @@ describe('finish response classification', () => {
     expect(error).toMatchObject({ status })
     expect(requests.some((url) => url.includes('b2_cancel_large_file'))).toBe(false)
     expect(cleanup).toHaveLength(1)
+    const event = cleanup[0]
+    expect(event?.reason).toBe('finish-ambiguous')
+    if (event?.reason !== 'finish-ambiguous') throw new Error('expected ambiguous finish event')
+    expect(event.error.cause).toBe(error)
     expect(cleanup[0]).toMatchObject({
       reason: 'finish-ambiguous',
       error: { bucketId: bucket.id, fileName: 'finish.bin', cause: error },
