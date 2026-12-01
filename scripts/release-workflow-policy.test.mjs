@@ -128,17 +128,6 @@ test('release policy must fetch the tag history', async (t) => {
   assert.match(result.stderr, /fetch-depth/i)
 })
 
-test('tag enforcement must read the repository opt-in variable', async (t) => {
-  const result = await checkWorkflow(t, (workflow) =>
-    workflow.replace(
-      `ENFORCE_SIGNED_TAGS: \${{ vars.ENFORCE_SIGNED_TAGS }}`,
-      'ENFORCE_SIGNED_TAGS: false',
-    ),
-  )
-  assert.notEqual(result.status, 0)
-  assert.match(result.stderr, /ENFORCE_SIGNED_TAGS/i)
-})
-
 test('release workflow disables cache access for every job', async () => {
   const workflow = await readFile(join(repo, '.github/workflows/release.yml'), 'utf8')
   assert.equal(/^cache-mode: none\s*$/m.test(workflow), true, 'workflow must disable cache access')
@@ -206,7 +195,7 @@ test('release policy must execute the tag verification command', async (t) => {
 
 test('release policy must expose the inspected commit output', async (t) => {
   const result = await checkWorkflow(t, (workflow) =>
-    workflow.replace(`commit: \${{ steps.signature.outputs.commit }}`, 'commit: missing'),
+    workflow.replace(`commit: \${{ steps.tag.outputs.commit }}`, 'commit: missing'),
   )
   assert.notEqual(result.status, 0)
   assert.match(result.stderr, /release-policy must include commit:/)
@@ -273,7 +262,7 @@ test('the live B2 run check needs read access to Actions runs', async (t) => {
 test('the live B2 run check gets the inspected release commit', async (t) => {
   const result = await checkWorkflow(t, (workflow) =>
     workflow.replace(
-      `RELEASE_COMMIT: \${{ steps.signature.outputs.commit }}`,
+      `RELEASE_COMMIT: \${{ steps.tag.outputs.commit }}`,
       `RELEASE_COMMIT: \${{ github.sha }}`,
     ),
   )

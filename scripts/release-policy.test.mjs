@@ -6,30 +6,14 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const emptyGithubGpg = `-----BEGIN PGP PUBLIC KEY BLOCK-----
-Note: This user hasn't uploaded any GPG keys.
-
-
-=twTO
------END PGP PUBLIC KEY BLOCK-----`
-
-test('production signing roster contains exactly the intended maintainers', async () => {
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-  const roster = (await readFile(join(root, '.github/signing-maintainers'), 'utf8'))
-    .split('\n')
-    .map((line) => line.split('#')[0].trim())
-    .filter(Boolean)
-    .sort()
-  assert.deepEqual(roster, ['ffumero2003', 'goanpeca', 'sophiecarreras'])
-})
-
 function command(program, args, cwd, options = {}) {
   const result = spawnSync(program, args, { cwd, encoding: 'utf8', timeout: 30_000, ...options })
   assert.equal(result.status, 0, `${program} ${args.join(' ')}: ${result.stderr}`)
   return result.stdout.trim()
 }
 
-async function tagFixture(t, signed = false) {
+// Release tags are annotated and unsigned; `lightweight` creates a bare ref instead.
+async function tagFixture(t, { lightweight = false } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'b2-tag-policy-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const repo = join(root, 'repo')
@@ -38,174 +22,31 @@ async function tagFixture(t, signed = false) {
   command('git', ['config', 'user.name', 'Fixture Maintainer'], repo)
   command('git', ['config', 'user.email', 'fixture@example.invalid'], repo)
   command('git', ['-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-qm', 'fixture'], repo)
-  const key = join(root, 'signing-key')
-  command('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', key], root)
-  if (signed) {
-    command(
-      'git',
-      [
-        '-c',
-        'gpg.format=ssh',
-        '-c',
-        `user.signingkey=${key}`,
-        'tag',
-        '-s',
-        'v1.2.3',
-        '-m',
-        'fixture',
-      ],
-      repo,
-    )
-  } else {
-    command('git', ['-c', 'tag.gpgsign=false', 'tag', '-a', 'v1.2.3', '-m', 'fixture'], repo)
-  }
-  await mkdir(join(repo, '.github'))
-  await writeFile(join(repo, '.github/signing-maintainers'), 'fixture-maintainer\n')
-  const publicKey = await readFile(`${key}.pub`, 'utf8')
-  const fetchKey = async (url) =>
-    new Response(url.endsWith('.keys') ? publicKey : url.endsWith('ssh_signing_keys') ? '[]' : '')
-  return { repo, key, publicKey, fetchKey, commit: command('git', ['rev-parse', 'HEAD'], repo) }
+  command(
+    'git',
+    lightweight
+      ? ['tag', 'v1.2.3']
+      : ['-c', 'tag.gpgsign=false', 'tag', '-a', 'v1.2.3', '-m', 'fixture'],
+    repo,
+  )
+  return { repo, commit: command('git', ['rev-parse', 'HEAD'], repo) }
 }
 
-test('unsigned annotated release tag is rejected when enforcement is enabled', async (t) => {
+test('an annotated unsigned release tag is accepted', async (t) => {
   const fixture = await tagFixture(t)
   const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
-  await assert.rejects(verifyReleaseTag({ ...fixture, tag: 'v1.2.3', enforce: true }), /signature/i)
+  const result = await verifyReleaseTag({ ...fixture, tag: 'refs/tags/v1.2.3' })
+  assert.deepEqual(result, { tag: 'v1.2.3', commit: fixture.commit })
 })
 
-test('unsigned release tag warns without blocking by default', async (t) => {
+test('a lightweight release tag is rejected', async (t) => {
+  const fixture = await tagFixture(t, { lightweight: true })
+  const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
+  await assert.rejects(verifyReleaseTag({ ...fixture, tag: 'v1.2.3' }), /annotation/i)
+})
+
+test('tag verification stays bound to the object inspected first', async (t) => {
   const fixture = await tagFixture(t)
-  const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
-  const result = await verifyReleaseTag({ ...fixture, tag: 'v1.2.3' })
-  assert.equal(result.verified, false)
-  assert.equal(result.commit, fixture.commit)
-  assert.ok(result.warnings.some((warning) => /signature/i.test(warning)))
-})
-
-test('missing key enrollment warns without blocking the rollout', async (t) => {
-  const fixture = await tagFixture(t, true)
-  const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
-  const fetchKey = async (url) => new Response(url.endsWith('ssh_signing_keys') ? '[]' : '')
-  const result = await verifyReleaseTag({ ...fixture, tag: 'v1.2.3', fetchKey })
-  assert.equal(result.verified, false)
-  assert.ok(result.warnings.some((warning) => /No signing keys enrolled/.test(warning)))
-})
-
-test('registered maintainer SSH signature passes real git verify-tag', async (t) => {
-  const fixture = await tagFixture(t, true)
-  const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
-  const result = await verifyReleaseTag({ ...fixture, tag: 'refs/tags/v1.2.3', enforce: true })
-  assert.equal(result.verified, true)
-  assert.equal(result.commit, fixture.commit)
-})
-
-test('every intended maintainer has all public key sources resolved', async (t) => {
-  const fixture = await tagFixture(t, true)
-  const roster = ['goanpeca', 'ffumero2003', 'sophiecarreras']
-  await writeFile(join(fixture.repo, '.github/signing-maintainers'), roster.join('\n'))
-  const seen = []
-  const fetchKey = async (url) => {
-    seen.push(url)
-    return fixture.fetchKey(url)
-  }
-  const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
-  const result = await verifyReleaseTag({ ...fixture, tag: 'v1.2.3', enforce: true, fetchKey })
-  assert.equal(result.verified, true)
-  assert.deepEqual(
-    seen.sort(),
-    roster
-      .flatMap((name) => [
-        `https://github.com/${name}.gpg`,
-        `https://github.com/${name}.keys`,
-        `https://api.github.com/users/${name}/ssh_signing_keys`,
-      ])
-      .sort(),
-  )
-})
-
-test('GitHub signing-only SSH keys are accepted alongside the public keys feed', async (t) => {
-  const fixture = await tagFixture(t, true)
-  const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
-  const fetchKey = async (url) =>
-    new Response(
-      url.endsWith('ssh_signing_keys') ? JSON.stringify([{ key: fixture.publicKey.trim() }]) : '',
-    )
-  const result = await verifyReleaseTag({ ...fixture, tag: 'v1.2.3', enforce: true, fetchKey })
-  assert.equal(result.verified, true)
-})
-
-test('SSH-only enrollment accepts GitHub empty GPG armor', {
-  skip: spawnSync('gpg', ['--version']).status !== 0 ? 'gpg is not installed' : false,
-}, async (t) => {
-  const fixture = await tagFixture(t, true)
-  const fetchKey = async (url) =>
-    new Response(
-      url.endsWith('.gpg') ? emptyGithubGpg : url.endsWith('.keys') ? fixture.publicKey : '[]',
-    )
-  const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
-  const result = await verifyReleaseTag({ ...fixture, tag: 'v1.2.3', enforce: true, fetchKey })
-  assert.equal(result.verified, true)
-})
-
-test('GitHub empty GPG armor does not count as enrolled key material', {
-  skip: spawnSync('gpg', ['--version']).status !== 0 ? 'gpg is not installed' : false,
-}, async (t) => {
-  const fixture = await tagFixture(t, true)
-  const fetchKey = async (url) =>
-    new Response(
-      url.endsWith('.gpg') ? emptyGithubGpg : url.endsWith('ssh_signing_keys') ? '[]' : '',
-    )
-  const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
-  const result = await verifyReleaseTag({ ...fixture, tag: 'v1.2.3', fetchKey })
-  assert.ok(result.warnings.some((warning) => /No signing keys enrolled/.test(warning)))
-})
-
-test('malformed armored GPG feeds cannot satisfy enforcement through SSH', {
-  skip: spawnSync('gpg', ['--version']).status !== 0 ? 'gpg is not installed' : false,
-}, async (t) => {
-  const fixture = await tagFixture(t, true)
-  const fetchKey = async (url) =>
-    new Response(
-      url.endsWith('.gpg')
-        ? '-----BEGIN PGP PUBLIC KEY BLOCK-----\ninvalid key data\n-----END PGP PUBLIC KEY BLOCK-----'
-        : url.endsWith('.keys')
-          ? fixture.publicKey
-          : '[]',
-    )
-  const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
-  await assert.rejects(
-    verifyReleaseTag({ ...fixture, tag: 'v1.2.3', enforce: true, fetchKey }),
-    /GPG key data is malformed/,
-  )
-})
-
-test('an unregistered signer cannot satisfy enforcement', async (t) => {
-  const fixture = await tagFixture(t, true)
-  const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
-  const otherKey = `${fixture.key}-approved`
-  command('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', otherKey], fixture.repo)
-  const approved = await readFile(`${otherKey}.pub`, 'utf8')
-  const fetchKey = async (url) =>
-    new Response(url.endsWith('.keys') ? approved : url.endsWith('ssh_signing_keys') ? '[]' : '')
-  await assert.rejects(
-    verifyReleaseTag({ ...fixture, tag: 'v1.2.3', enforce: true, fetchKey }),
-    /enroll|key|signature/i,
-  )
-})
-
-test('unreadable key sources cannot satisfy enforcement', async (t) => {
-  const fixture = await tagFixture(t, true)
-  const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
-  const fetchKey = async (url) =>
-    url.endsWith('.gpg') ? new Response('', { status: 503 }) : fixture.fetchKey(url)
-  await assert.rejects(
-    verifyReleaseTag({ ...fixture, tag: 'v1.2.3', enforce: true, fetchKey }),
-    /Public signing keys could not be read/,
-  )
-})
-
-test('tag verification stays bound to the object inspected before key lookup', async (t) => {
-  const fixture = await tagFixture(t, true)
   command(
     'git',
     ['-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-qm', 'next'],
@@ -213,32 +54,47 @@ test('tag verification stays bound to the object inspected before key lookup', a
   )
   command('git', ['-c', 'tag.gpgsign=false', 'tag', '-a', 'v1.2.4', '-m', 'next'], fixture.repo)
   const replacement = command('git', ['rev-parse', 'refs/tags/v1.2.4'], fixture.repo)
-  let moved = false
-  const fetchKey = async (url) => {
-    if (!moved) {
-      moved = true
-      command('git', ['update-ref', 'refs/tags/v1.2.3', replacement], fixture.repo)
-    }
-    return fixture.fetchKey(url)
-  }
   const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
-  const result = await verifyReleaseTag({ ...fixture, tag: 'v1.2.3', enforce: true, fetchKey })
-  assert.equal(result.verified, true)
+  const result = await verifyReleaseTag({ ...fixture, tag: 'v1.2.3' })
+  // Moving the ref after the call must not change what the call already inspected.
+  command('git', ['update-ref', 'refs/tags/v1.2.3', replacement], fixture.repo)
   assert.equal(result.commit, fixture.commit)
 })
 
-test('a signed tag annotation cannot be reused under another release name', async (t) => {
-  const fixture = await tagFixture(t, true)
+test('a tag annotation cannot be reused under another release name', async (t) => {
+  const fixture = await tagFixture(t)
   const object = command('git', ['rev-parse', 'refs/tags/v1.2.3'], fixture.repo)
   command('git', ['update-ref', 'refs/tags/v1.2.4', object], fixture.repo)
   const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
-  await assert.rejects(
-    verifyReleaseTag({ ...fixture, tag: 'v1.2.4', enforce: true }),
-    /signature|annotation/i,
-  )
+  await assert.rejects(verifyReleaseTag({ ...fixture, tag: 'v1.2.4' }), /annotation/i)
 })
 
-test('invalid tag refs are rejected even in warning mode', async (t) => {
+test('a tag that does not exist is rejected', async (t) => {
+  const fixture = await tagFixture(t)
+  const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
+  await assert.rejects(verifyReleaseTag({ ...fixture, tag: 'v9.9.9' }), /does not resolve/)
+})
+
+test('the workflow event must match the inspected tag and commit', async (t) => {
+  const fixture = await tagFixture(t)
+  const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
+  const ok = { ref: 'refs/tags/v1.2.3', sha: fixture.commit }
+  assert.equal(
+    (await verifyReleaseTag({ ...fixture, tag: 'v1.2.3', event: ok })).commit,
+    fixture.commit,
+  )
+  for (const event of [
+    { ...ok, ref: 'refs/heads/main' },
+    { ...ok, sha: '0'.repeat(40) },
+  ]) {
+    await assert.rejects(
+      verifyReleaseTag({ ...fixture, tag: 'v1.2.3', event }),
+      /requested tag and its inspected commit/,
+    )
+  }
+})
+
+test('invalid tag refs are rejected', async (t) => {
   const fixture = await tagFixture(t)
   const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
   await assert.rejects(verifyReleaseTag({ ...fixture, tag: 'refs/heads/main' }), /release tag/i)
@@ -439,14 +295,6 @@ test('release milestone requires one exact title rather than a prefix or duplica
   }
 })
 
-test('tag enforcement requires the literal true opt-in', async () => {
-  const { enforceSignedTags } = await import('./verify-release-tag.mjs')
-  for (const value of [undefined, '', 'false', '0', 'off', '1', 'on', 'TRUE', ' true ', 'treu']) {
-    assert.equal(enforceSignedTags(value), false, `unexpected enforcement for ${String(value)}`)
-  }
-  assert.equal(enforceSignedTags('true'), true)
-})
-
 test('GitHub policy lists include every page and fail on missing API access', async () => {
   const { githubList } = await import('./release-policy-common.mjs')
   const run = (_program, args) => {
@@ -465,69 +313,6 @@ test('GitHub policy lists include every page and fail on missing API access', as
     })),
     /unavailable/,
   )
-})
-
-test('registered maintainer GPG signature passes real git verify-tag', {
-  skip: spawnSync('gpg', ['--version']).status !== 0 ? 'gpg is not installed' : false,
-}, async (t) => {
-  const fixture = await tagFixture(t)
-  const home = await mkdtemp(join(tmpdir(), 'b2-gpg-fixture-'))
-  t.after(async () => {
-    spawnSync('gpgconf', ['--homedir', home, '--kill', 'all'])
-    await rm(home, { recursive: true, force: true })
-  })
-  command(
-    'gpg',
-    [
-      '--batch',
-      '--homedir',
-      home,
-      '--passphrase',
-      '',
-      '--quick-generate-key',
-      'Fixture Maintainer <fixture@example.invalid>',
-      'ed25519',
-      'sign',
-      '0',
-    ],
-    fixture.repo,
-  )
-  const listing = command(
-    'gpg',
-    ['--batch', '--homedir', home, '--with-colons', '--list-secret-keys'],
-    fixture.repo,
-  )
-  const fingerprint = listing
-    .split('\n')
-    .find((line) => line.startsWith('fpr:'))
-    .split(':')[9]
-  command('git', ['tag', '-d', 'v1.2.3'], fixture.repo)
-  command(
-    'git',
-    [
-      '-c',
-      'gpg.format=openpgp',
-      '-c',
-      `user.signingkey=${fingerprint}`,
-      'tag',
-      '-s',
-      'v1.2.3',
-      '-m',
-      'fixture',
-    ],
-    fixture.repo,
-    { env: { ...process.env, GNUPGHOME: home } },
-  )
-  const key = command(
-    'gpg',
-    ['--batch', '--homedir', home, '--armor', '--export', fingerprint],
-    fixture.repo,
-  )
-  const fetchKey = async (url) =>
-    new Response(url.endsWith('.gpg') ? key : url.endsWith('ssh_signing_keys') ? '[]' : '')
-  const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
-  const result = await verifyReleaseTag({ ...fixture, tag: 'v1.2.3', enforce: true, fetchKey })
-  assert.equal(result.verified, true)
 })
 
 for (const script of [
@@ -557,11 +342,6 @@ async function tagCliFixture(t) {
   for (const file of ['verify-release-tag.mjs', 'release-policy-common.mjs']) {
     await copyFile(join(source, 'scripts', file), join(fixture.repo, 'scripts', file))
   }
-  const preload = join(fixture.repo, 'fetch-fixture.mjs')
-  await writeFile(
-    preload,
-    `globalThis.fetch = async (url) => new Response(url.endsWith('ssh_signing_keys') ? '[]' : '')\n`,
-  )
   const output = join(fixture.repo, 'github-output')
   const env = {
     ...process.env,
@@ -570,30 +350,22 @@ async function tagCliFixture(t) {
     GITHUB_REF: 'refs/tags/v1.2.3',
     GITHUB_SHA: fixture.commit,
   }
-  delete env.ENFORCE_SIGNED_TAGS
   const run = (extraEnv = {}) =>
-    spawnSync(
-      process.execPath,
-      ['--import', preload, join(fixture.repo, 'scripts/verify-release-tag.mjs'), 'v1.2.3'],
-      { cwd: fixture.repo, encoding: 'utf8', timeout: 15_000, env: { ...env, ...extraEnv } },
-    )
+    spawnSync(process.execPath, [join(fixture.repo, 'scripts/verify-release-tag.mjs'), 'v1.2.3'], {
+      cwd: fixture.repo,
+      encoding: 'utf8',
+      timeout: 15_000,
+      env: { ...env, ...extraEnv },
+    })
   return { ...fixture, output, run }
 }
 
-test('tag CLI rejects an unsigned tag with the enforcement environment opt-in', async (t) => {
-  const fixture = await tagCliFixture(t)
-  const result = fixture.run({ ENFORCE_SIGNED_TAGS: 'true' })
-  assert.equal(result.status, 1, result.stderr)
-  assert.match(result.stderr, /Release tag signature verification failed/)
-  await assert.rejects(readFile(fixture.output), { code: 'ENOENT' })
-})
-
-test('tag CLI warns by default and writes the inspected commit output', async (t) => {
+test('tag CLI accepts an unsigned annotated tag and writes the inspected commit output', async (t) => {
   const fixture = await tagCliFixture(t)
   const result = fixture.run()
   assert.equal(result.status, 0, result.stderr)
-  assert.match(result.stderr, /::warning::.*signed-tag enforcement is off/)
-  assert.match(result.stdout, /release-tag: v1\.2\.3; signature not verified \(warn-only\)/)
+  assert.match(result.stdout, /release-tag: v1\.2\.3/)
+  assert.equal(result.stderr, '')
   assert.equal(await readFile(fixture.output, 'utf8'), `commit=${fixture.commit}\n`)
 })
 

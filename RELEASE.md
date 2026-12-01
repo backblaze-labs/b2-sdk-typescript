@@ -15,7 +15,7 @@ The flow is **tag-driven**. pnpm/npm owns `package.json` versions; the version l
 2. **Two-factor authentication enabled** on your npm account. Required for the manual first publish and any `@backblaze-labs`-scoped package.
 3. **`pnpm` 11+** locally. Install via `corepack enable && corepack prepare pnpm@11.1.0 --activate`.
 4. **A GitHub CLI login with release security access**, and permission to create release PRs, milestones, tags and GitHub Releases.
-5. **Git 2.34+, GPG and OpenSSH** on the verification host (the release runner includes them). Maintainers can sign with either GPG or SSH. Signing-key enrollment is described below; enforcement is initially off.
+5. **Git** on the verification host (the release runner includes it).
 
 npm publication uses OIDC trusted publishing (no npm credential secret); configure it once on npmjs.com, see [Configure trusted publishing](#3-configure-trusted-publishing-after-010-is-live). The separate GitHub security-read credential is described under the release security gate.
 
@@ -135,51 +135,24 @@ stages the changelog and fragment changes. There are no Changie version replacem
 The hook rejects an empty stable release or a version older than released history.
 A prerelease bump retains the pending stable fragments; see the prerelease section.
 
-## Signing-key enrollment and rollout
+## Release tag policy
 
-The intended maintainers in [`.github/signing-maintainers`](.github/signing-maintainers)
-are `goanpeca`, `ffumero2003`, and `sophiecarreras`. The gate resolves their current
-public GPG keys from `https://github.com/<username>.gpg` and SSH keys from
-`https://github.com/<username>.keys`. It also reads GitHub's public SSH signing-key
-API because keys registered only for signing are separate from the `.keys` feed.
-Verification uses a temporary keyring and allowed-signers file, never a personal keyring.
-No private keys belong in this repository or its workflow secrets.
-
-**Enrollment phase:** `ENFORCE_SIGNED_TAGS` is unset by default. The job runs
-`git verify-tag`, reports missing keys or invalid signatures as warnings, and
-continues. Only the literal value `true` enables signature enforcement; every
-other value keeps warning mode. Security triage and milestone readiness are still mandatory.
-
-Before enabling enforcement, each listed maintainer must:
-
-1. Create a personal GPG or SSH signing key and register the public key on their
-   GitHub account. For SSH, select the **Signing Key** type. Never upload the private key.
-2. Configure Git to sign with that key. For GPG, set `user.signingkey` to the key's
-   fingerprint and `gpg.format` to `openpgp`; for SSH, set `gpg.format` to `ssh` and
-   `user.signingkey` to the signing key's public-key path.
-3. Verify a signed test tag using the gate, then confirm every listed maintainer
-   has at least one enrolled key. Keep fixture keys outside the real repository.
-4. Have a maintainer enable the repository Actions variable:
-
-   ```bash
-   gh variable set ENFORCE_SIGNED_TAGS --body true --repo backblaze-labs/b2-sdk-typescript
-   ```
-
-With the variable set to `true`, unsigned, unknown-signer, unreadable-key-source,
-or invalid-signature results fail this workflow's verification job. Do not enable it before enrollment.
+Release tags are annotated (`git tag -a`) and named exactly `vX.Y.Z`. Release-tag
+signing is not required; any provenance control is tracked in
+[Backblaze/blazer#605](https://github.com/Backblaze/blazer/issues/605).
 To check a real release tag locally after it exists:
 
 ```bash
-ENFORCE_SIGNED_TAGS=true pnpm release:tag vX.Y.Z
+pnpm release:tag vX.Y.Z
 ```
 
-CI loads the roster and policy from the default branch, inspects the requested
+CI loads the policy scripts from the default branch, inspects the requested
 tag, and requires both its name and inspected commit to match the workflow event.
 The build checks out that immutable event SHA and does not resolve the mutable
 tag name again.
 
-The variable controls CI verification; it is not a repository authorization rule.
-Repository-wide publishing enforcement additionally requires tag-creation rulesets
+The tag check is CI verification, not a repository authorization rule.
+Repository-wide publishing enforcement requires tag-creation rulesets
 for approved `v*` tags and a protected release environment restricted to those
 protected tags, with the npm trusted publisher bound to that environment. An
 administrator must coordinate those settings and the publish-job environment
@@ -330,22 +303,18 @@ checks pass, tag the release PR's merge commit, which may no longer be the tip o
 git fetch origin main --tags
 release_commit=$(gh pr view <release-pr> --json mergeCommit --jq .mergeCommit.oid)
 git log -1 --oneline "$release_commit"
-git tag -s vX.Y.Z "$release_commit" -m "Release X.Y.Z"
-ENFORCE_SIGNED_TAGS=true pnpm release:tag vX.Y.Z
+git tag -a vX.Y.Z "$release_commit" -m "Release X.Y.Z"
+pnpm release:tag vX.Y.Z
 git push origin refs/tags/vX.Y.Z
 ```
 
-During the warning-only enrollment phase, a maintainer without an enrolled key
-may use `git tag -a` instead of `git tag -s` and run `pnpm release:tag vX.Y.Z`
-without enforcement. The workflow warns; it does not block on enrollment.
-Once `ENFORCE_SIGNED_TAGS=true`, only verified maintainer-signed tags pass the
-checks in this workflow. Repository-wide enforcement also requires the tag rules
+Repository-wide enforcement also requires the tag rules
 and environment protections described above.
 Never move or delete a published tag.
 
 Pushing the tag fires [`.github/workflows/release.yml`](.github/workflows/release.yml), which:
 
-1. Uses the configured workflow gates to load trusted policy from the default branch, verify the tag under the enrollment/enforcement mode, check milestone/security readiness and a recent green live B2 run on `main`, and pin artifact checkout to the inspected commit. The tag must match `package.json`. Repository-wide enforcement depends on the tag rulesets and protected-environment binding described above.
+1. Uses the configured workflow gates to load trusted policy from the default branch, verify the tag is annotated and names this release, check milestone/security readiness and a recent green live B2 run on `main`, and pin artifact checkout to the inspected commit. The tag must match `package.json`. Repository-wide enforcement depends on the tag rulesets and protected-environment binding described above.
 2. Runs the quality gate (`lint`, `typecheck`, `test`, `build`, `verify:metadata`, `verify:release`, `verify:exports`) and immediately packs/uploads that verified artifact. `attw` is informational, pinned, and runs through `npx` in a separate job that never creates the npm artifact or enters the build job dependency graph.
 3. `npm publish` over OIDC (skipped only if the version is already on the registry with matching integrity). Provenance is attested automatically.
 4. Creates the GitHub Release using the matching `CHANGELOG.md` section as the body (via `scripts/extract-changelog.mjs`).
@@ -428,7 +397,7 @@ pnpm run verify
 ```
 
 Commit the preview in a release PR with its matching milestone. After merge,
-use the same tag/signature, security and milestone gates as stable releases.
+use the same tag, security and milestone gates as stable releases.
 A hyphenated version publishes to the **`next`** dist-tag and creates a prerelease
 on GitHub; `latest` is untouched. The version lifecycle retains pending stable
 fragments, and the explicit preview keeps them with `--keep`. The eventual stable
@@ -460,6 +429,5 @@ fragments, and the explicit preview keeps them with `--keep`. The eventual stabl
 - [ ] Separate security triage passes; no UNVERIFIED checks remain
 - [ ] Milestone has no open issues or PRs before tagging
 - [ ] Human approves the release PR; tag its merge commit
-- [ ] Signing keys are enrolled before `ENFORCE_SIGNED_TAGS` is enabled
 - [ ] Publish only through the existing tag-driven npm OIDC/provenance workflow
 - [ ] Smoke the installed artifact, publish any privately approved fixed advisories, and close the milestone
