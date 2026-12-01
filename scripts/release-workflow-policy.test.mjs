@@ -128,6 +128,17 @@ test('release policy must fetch the tag history', async (t) => {
   assert.match(result.stderr, /fetch-depth/i)
 })
 
+test('release workflow must not reintroduce the signed-tag enforcement variable', async (t) => {
+  const result = await checkWorkflow(t, (workflow) =>
+    workflow.replace(
+      '        id: tag\n',
+      `        id: tag\n        env:\n          ENFORCE_SIGNED_TAGS: \${{ vars.ENFORCE_SIGNED_TAGS }}\n`,
+    ),
+  )
+  assert.notEqual(result.status, 0)
+  assert.match(result.stderr, /ENFORCE_SIGNED_TAGS/)
+})
+
 test('release workflow disables cache access for every job', async () => {
   const workflow = await readFile(join(repo, '.github/workflows/release.yml'), 'utf8')
   assert.equal(/^cache-mode: none\s*$/m.test(workflow), true, 'workflow must disable cache access')

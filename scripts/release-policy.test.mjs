@@ -54,11 +54,26 @@ test('tag verification stays bound to the object inspected first', async (t) => 
   )
   command('git', ['-c', 'tag.gpgsign=false', 'tag', '-a', 'v1.2.4', '-m', 'next'], fixture.repo)
   const replacement = command('git', ['rev-parse', 'refs/tags/v1.2.4'], fixture.repo)
+  const calls = []
+  const run = (program, args, options) => {
+    const result = spawnSync(program, args, options)
+    calls.push(args)
+    // Move the ref right after the initial lookup, before any later one.
+    if (calls.length === 1) {
+      command('git', ['update-ref', 'refs/tags/v1.2.3', replacement], fixture.repo)
+    }
+    return result
+  }
   const { verifyReleaseTag } = await import('./verify-release-tag.mjs')
-  const result = await verifyReleaseTag({ ...fixture, tag: 'v1.2.3' })
-  // Moving the ref after the call must not change what the call already inspected.
-  command('git', ['update-ref', 'refs/tags/v1.2.3', replacement], fixture.repo)
+  const result = await verifyReleaseTag({ ...fixture, tag: 'v1.2.3', run })
   assert.equal(result.commit, fixture.commit)
+  assert.ok(calls.length > 1, 'the verifier must make later lookups')
+  for (const args of calls.slice(1)) {
+    assert.ok(
+      !args.some((arg) => arg.includes('refs/tags/')),
+      `later lookup must use the resolved object id: git ${args.join(' ')}`,
+    )
+  }
 })
 
 test('a tag annotation cannot be reused under another release name', async (t) => {

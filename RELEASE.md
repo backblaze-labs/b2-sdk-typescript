@@ -140,6 +140,7 @@ A prerelease bump retains the pending stable fragments; see the prerelease secti
 Release tags are annotated (`git tag -a`) and named exactly `vX.Y.Z`. Release-tag
 signing is not required; any provenance control is tracked in
 [Backblaze/blazer#605](https://github.com/Backblaze/blazer/issues/605).
+Lightweight tags from before 0.6 (for example v0.5.0) cannot be re-published through the workflow, because the tag must now be annotated.
 To check a real release tag locally after it exists:
 
 ```bash

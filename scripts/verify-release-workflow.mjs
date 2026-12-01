@@ -286,6 +286,10 @@ function needs(body, name) {
     .includes(name)
 }
 
+if (workflow.includes('ENFORCE_SIGNED_TAGS')) {
+  errors.push('release.yml must not reference ENFORCE_SIGNED_TAGS; release tags are not signed.')
+}
+
 if (releasePolicyJob !== '') {
   for (const snippet of [
     'node scripts/verify-release-tag.mjs',
