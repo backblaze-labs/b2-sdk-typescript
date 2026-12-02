@@ -2,7 +2,7 @@
 
 How to cut a new version of `@backblaze-labs/b2-sdk`, publish it to npm, and produce a matching GitHub Release.
 
-The flow is **tag-driven**. pnpm/npm owns `package.json` versions; the version lifecycle asks Changie to assemble fragments for that exact version. The release goes through a PR before a maintainer tags its approved merge commit. Pushing a `v<version>` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which checks release policy and security triage, builds a verified artifact, publishes with **npm OIDC trusted publishing and provenance**, and creates the GitHub Release. Changie owns only changelog content; it does not bump package versions or publish.
+The flow is **tag-driven**. pnpm/npm owns `package.json` versions; the version lifecycle asks Changie to assemble fragments for that exact version. The release goes through a PR before a maintainer tags its approved merge commit. Pushing a `v<version>` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which checks release policy, builds a verified artifact, publishes with **npm OIDC trusted publishing and provenance**, and creates the GitHub Release. Changie owns only changelog content; it does not bump package versions or publish.
 
 > If anything here conflicts with what's actually in [`package.json`](package.json) or [`.github/workflows/`](.github/workflows/), trust the config and fix the doc.
 
@@ -14,10 +14,10 @@ The flow is **tag-driven**. pnpm/npm owns `package.json` versions; the version l
    - Confirm with `npm whoami` and `npm access ls-collaborators @backblaze-labs/b2-sdk` (after the first publish).
 2. **Two-factor authentication enabled** on your npm account. Required for the manual first publish and any `@backblaze-labs`-scoped package.
 3. **`pnpm` 11+** locally. Install via `corepack enable && corepack prepare pnpm@11.1.0 --activate`.
-4. **A GitHub CLI login with release security access**, and permission to create release PRs, milestones, tags and GitHub Releases.
+4. **A GitHub CLI login** with permission to create release PRs, milestones, tags and GitHub Releases.
 5. **Git** on the verification host (the release runner includes it).
 
-npm publication uses OIDC trusted publishing (no npm credential secret); configure it once on npmjs.com, see [Configure trusted publishing](#3-configure-trusted-publishing-after-010-is-live). The separate GitHub security-read credential is described under the release security gate.
+npm publication uses OIDC trusted publishing (no npm credential secret); configure it once on npmjs.com, see [Configure trusted publishing](#3-configure-trusted-publishing-after-010-is-live).
 
 ---
 
@@ -183,60 +183,6 @@ accepted for an idempotent workflow rerun.
 pnpm release:milestone vX.Y.Z
 ```
 
-## Release security gate
-
-`pnpm run verify` checks quality and release-tool behavior; it is **not** a live
-security-triage approval. Run the separate gate before tagging:
-
-```bash
-pnpm release:security vX.Y.Z
-```
-
-The release workflow runs the same gate before it can build or publish:
-
-| Source | Holds the release when |
-| --- | --- |
-| Code scanning | Any alert is open on the default branch. |
-| Dependabot | An open alert has a patched version. |
-| Secret scanning | Any alert is open. |
-| Repository security advisories | A triage advisory or an unapproved draft remains open. |
-
-Dependency alerts without a patched version are reported as notes; record their
-triage and owner decision before release. Fix or formally dismiss actionable
-findings with a written reason through the appropriate security workflow. The gate
-never dismisses, changes labels, or closes alerts itself.
-
-Before the first release, create the `release-security` Actions environment.
-Allow only `v*` tags, protect their creation with the release tag ruleset, and
-require independent maintainer approval before this environment can be used.
-Store both triage secrets only in this environment; never as repository or
-organization Actions secrets. If either already exists at a wider scope, remove
-that copy after enrolling it in the protected environment. The workflow names
-the environment but cannot configure its protection rules.
-
-Configure the environment secret `RELEASE_SECURITY_TOKEN` with a GitHub App token or
-fine-grained token held by a maintainer/security manager who can read all four
-sources for this repository. Grant only the required read permissions: Code
-scanning alerts, Dependabot alerts, Secret scanning alerts, and Repository security
-advisories. This is a GitHub read credential, not an npm publishing credential.
-The default `GITHUB_TOKEN` may lack these permissions. Missing access, security
-feature availability, malformed data, or API failures are **UNVERIFIED** and hold
-the release; an empty readable list is the only clear result. Output contains
-counts and states, never secret values, unpublished summaries or private advisory IDs.
-
-When this release fixes a draft advisory that must remain private until tagging,
-a security maintainer records approval privately and sets the optional
-`RELEASE_SECURITY_APPROVAL` environment secret in `release-security` to JSON with `tag` (exact `vX.Y.Z`) and
-`advisories` (the approved draft IDs). The exemption applies only to that tag and
-to draft state; triage advisories still hold. Confirm the fixes in the release PR
-without copying private identifiers into it, publish those advisories immediately
-after the release, then clear the approval secret.
-
-This does not change npm authentication: the publish job retains OIDC, provenance,
-its existing pinned actions, and its prohibition on executing repository code.
-
----
-
 ## Pre-flight checklist
 
 Run the full local gate before releasing (CI runs it too, but catching it locally is faster):
@@ -245,7 +191,6 @@ Run the full local gate before releasing (CI runs it too, but catching it locall
 pnpm install --frozen-lockfile
 pnpm run verify
 bash .sdkharness/tests/health-examples
-pnpm release:security vX.Y.Z
 pnpm release:milestone vX.Y.Z
 ```
 
@@ -296,9 +241,9 @@ Review `package.json`, `.changes/`, and `CHANGELOG.md`, commit them, and open th
 release PR with its milestone, changelog, verification and human review request.
 Do not create a release tag during PR preparation.
 
-After approval and merge, rerun the security and milestone checks. Milestone
-readiness is expected to hold while the release PR is still open. Once both
-checks pass, tag the release PR's merge commit, which may no longer be the tip of main:
+After approval and merge, rerun the milestone check. Milestone readiness is
+expected to hold while the release PR is still open. Once it passes, tag the
+release PR's merge commit, which may no longer be the tip of main:
 
 ```bash
 git fetch origin main --tags
@@ -315,7 +260,7 @@ Never move or delete a published tag.
 
 Pushing the tag fires [`.github/workflows/release.yml`](.github/workflows/release.yml), which:
 
-1. Uses the configured workflow gates to load trusted policy from the default branch, verify the tag is annotated and names this release, check milestone/security readiness and a recent green live B2 run on `main`, and pin artifact checkout to the inspected commit. The tag must match `package.json`. Repository-wide enforcement depends on the tag rulesets and protected-environment binding described above.
+1. Uses the configured workflow gates to load trusted policy from the default branch, verify the tag is annotated and names this release, check milestone readiness and a recent green live B2 run on `main`, and pin artifact checkout to the inspected commit. The tag must match `package.json`. Repository-wide enforcement depends on the tag rulesets and protected-environment binding described above.
 2. Runs the quality gate (`lint`, `typecheck`, `test`, `build`, `verify:metadata`, `verify:release`, `verify:exports`) and immediately packs/uploads that verified artifact. `attw` is informational, pinned, and runs through `npx` in a separate job that never creates the npm artifact or enters the build job dependency graph.
 3. `npm publish` over OIDC (skipped only if the version is already on the registry with matching integrity). Provenance is attested automatically.
 4. Creates the GitHub Release using the matching `CHANGELOG.md` section as the body (via `scripts/extract-changelog.mjs`).
@@ -398,7 +343,7 @@ pnpm run verify
 ```
 
 Commit the preview in a release PR with its matching milestone. After merge,
-use the same tag, security and milestone gates as stable releases.
+use the same tag and milestone gates as stable releases.
 A hyphenated version publishes to the **`next`** dist-tag and creates a prerelease
 on GitHub; `latest` is untouched. The version lifecycle retains pending stable
 fragments, and the explicit preview keeps them with `--keep`. The eventual stable
@@ -427,8 +372,7 @@ fragments, and the explicit preview keeps them with `--keep`. The eventual stabl
 - [ ] pnpm/npm selects the version without creating a tag during PR preparation
 - [ ] `pnpm install --frozen-lockfile` and `pnpm run verify` pass
 - [ ] `bash .sdkharness/tests/health-examples` passes locally
-- [ ] Separate security triage passes; no UNVERIFIED checks remain
 - [ ] Milestone has no open issues or PRs before tagging
 - [ ] Human approves the release PR; tag its merge commit
 - [ ] Publish only through the existing tag-driven npm OIDC/provenance workflow
-- [ ] Smoke the installed artifact, publish any privately approved fixed advisories, and close the milestone
+- [ ] Smoke the installed artifact and close the milestone
