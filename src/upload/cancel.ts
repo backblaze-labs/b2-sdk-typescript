@@ -19,7 +19,11 @@ export interface CancelLargeFileCleanupFailureEvent {
 export interface AmbiguousFinishCleanupFailureEvent {
   /** Large file whose final server-side state is ambiguous. */
   readonly fileId: LargeFileId
-  /** Error thrown to the caller with reconciliation metadata. */
+  /**
+   * Reconciliation metadata for the ambiguous finish. For a 5xx response,
+   * `cause` is the `B2Error` thrown to the caller; other ambiguous paths
+   * throw this wrapper itself.
+   */
   readonly error: FinishLargeFileResponseBodyError
   /** Cleanup phase that produced the observable event. */
   readonly reason: 'finish-ambiguous'
@@ -209,10 +213,32 @@ function cleanupDomException(message: string, name: string): Error {
 }
 
 /**
+ * Ambiguity markers for finish failures that must keep their original error
+ * type (5xx `B2Error`s), so callers matching on `B2Error` keep working. The
+ * marker carries the reconciliation metadata and signals "skip cancellation".
+ */
+const ambiguousFinishMarkers = new WeakMap<object, FinishLargeFileResponseBodyError>()
+
+/**
+ * Marks an error as an ambiguous finish failure without changing its type.
+ * @param err - Original error that will be thrown to the caller.
+ * @param marker - Ambiguity metadata reported to the cleanup observer.
+ *
+ * @returns The same `err`, for throwing.
+ */
+export function markAmbiguousFinishError<T extends object>(
+  err: T,
+  marker: FinishLargeFileResponseBodyError,
+): T {
+  ambiguousFinishMarkers.set(err, marker)
+  return err
+}
+
+/**
  * Emits an observable cleanup event when cancellation is deliberately skipped
  * because `b2_finish_large_file` may already have committed the file.
  * @param fileId - Large file whose final state is ambiguous.
- * @param error - Ambiguous finish error that will be thrown to the caller.
+ * @param error - Reconciliation metadata; its cause is the caller's `B2Error` on 5xx, otherwise the wrapper itself is thrown.
  * @param onCleanupFailure - Optional observer for cleanup-related events.
  */
 export function notifyAmbiguousLargeFileCleanupSkipped(
@@ -277,6 +303,12 @@ export async function resolveLargeFileErrorAfterCleanup(
 ): Promise<unknown> {
   if (err instanceof FinishLargeFileResponseBodyError) {
     return handleAmbiguousFinishLargeFileResponseBodyError(err, context)
+  }
+  const marker =
+    typeof err === 'object' && err !== null ? ambiguousFinishMarkers.get(err) : undefined
+  if (marker !== undefined) {
+    handleAmbiguousFinishLargeFileResponseBodyError(marker, context)
+    return err
   }
   if (options.cancelOnError ?? true) {
     await cancelLargeFileBestEffort(raw, accountInfo, context.fileId, {

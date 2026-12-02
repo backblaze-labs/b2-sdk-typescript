@@ -5,6 +5,7 @@ import type { RawClient } from '../raw/index.ts'
 import type { FileVersion } from '../types/file.ts'
 import type { BucketId, LargeFileId } from '../types/ids.ts'
 import { isAbortError, isTimeoutError } from '../util/abort.ts'
+import { markAmbiguousFinishError } from './cancel.ts'
 import { discardPartUploadUrls } from './part-url-pool.ts'
 
 /** Context for safely finalizing a large file. */
@@ -55,7 +56,7 @@ export async function finishLargeFileWithAbortReconciliation(
       throw finishLargeFileResponseBodyErrorWithContext(err, context)
     }
     if (isAmbiguousFinishDispatchFailure(err, context.signal)) {
-      throw new FinishLargeFileResponseBodyError(
+      const ambiguous = new FinishLargeFileResponseBodyError(
         'b2_finish_large_file failed after dispatch; final file state is ambiguous.',
         {
           cause: err,
@@ -64,6 +65,9 @@ export async function finishLargeFileWithAbortReconciliation(
           fileName: context.fileName,
         },
       )
+      // 5xx rejected as B2Error in 0.6.0; keep that type and flag ambiguity out of band.
+      if (err instanceof B2Error) throw markAmbiguousFinishError(err, ambiguous)
+      throw ambiguous
     }
     throw err
   }
