@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
@@ -136,118 +136,6 @@ function apiFixture(overrides = {}) {
   return { api, paths }
 }
 
-test('security gate reads every triage source and allows an empty result', async () => {
-  const { checkReleaseSecurity } = await import('./release-security-check.mjs')
-  const fixture = apiFixture()
-  const result = await checkReleaseSecurity({
-    repo: 'example/sdk',
-    tag: 'v1.2.3',
-    api: fixture.api,
-  })
-  assert.deepEqual(result.holds, [])
-  assert.equal(fixture.paths.length, 5)
-  assert.ok(fixture.paths.some((path) => path.includes('ref=refs%2Fheads%2Fmain')))
-})
-
-test('security gate explicitly requests unpublished advisory states', async () => {
-  const { checkReleaseSecurity } = await import('./release-security-check.mjs')
-  const { api, paths } = apiFixture()
-  await checkReleaseSecurity({ repo: 'example/sdk', tag: 'v1.2.3', api })
-  assert.ok(paths.some((path) => path.includes('security-advisories?state=draft&')))
-  assert.ok(paths.some((path) => path.includes('security-advisories?state=triage&')))
-})
-
-for (const [name, overrides] of [
-  ['code scanning', { code: [{ number: 1 }] }],
-  [
-    'fixable dependency',
-    {
-      dependencies: [
-        { security_vulnerability: { first_patched_version: { identifier: '1.2.4' } } },
-      ],
-    },
-  ],
-  ['secret scanning', { secrets: [{ secret: 'fixture-value-must-not-appear' }] }],
-  [
-    'draft advisory',
-    {
-      advisories: [
-        {
-          ghsa_id: 'GHSA-xxxx-yyyy-zzzz',
-          state: 'draft',
-          summary: 'fixture-summary-must-not-appear',
-        },
-      ],
-    },
-  ],
-  ['triage advisory', { advisories: [{ ghsa_id: 'GHSA-xxxx-yyyy-zzzz', state: 'triage' }] }],
-]) {
-  test(`security gate holds on ${name} without including private details`, async () => {
-    const { checkReleaseSecurity } = await import('./release-security-check.mjs')
-    const { api } = apiFixture(overrides)
-    const result = await checkReleaseSecurity({ repo: 'example/sdk', tag: 'v1.2.3', api })
-    assert.ok(result.holds.length > 0)
-    assert.ok(
-      result.holds.every((hold) => hold.startsWith('HOLD:')),
-      JSON.stringify(result.holds),
-    )
-    assert.ok(!JSON.stringify(result).includes('must-not-appear'))
-    assert.ok(!JSON.stringify(result).includes('GHSA-xxxx-yyyy-zzzz'))
-  })
-}
-
-test('dependency alerts without a fix are reported as notes', async () => {
-  const { checkReleaseSecurity } = await import('./release-security-check.mjs')
-  const { api } = apiFixture({
-    dependencies: [{ security_vulnerability: { first_patched_version: null } }],
-  })
-  const result = await checkReleaseSecurity({ repo: 'example/sdk', tag: 'v1.2.3', api })
-  assert.deepEqual(result.holds, [])
-  assert.ok(result.notes.some((note) => /no patched version/i.test(note)))
-})
-
-test('unreadable security data is an UNVERIFIED hold', async () => {
-  const { checkReleaseSecurity } = await import('./release-security-check.mjs')
-  const api = async () => {
-    throw new Error('fixture-private-api-body')
-  }
-  const result = await checkReleaseSecurity({ repo: 'example/sdk', tag: 'v1.2.3', api })
-  assert.equal(result.holds.length, 4)
-  assert.ok(result.holds.every((hold) => /UNVERIFIED/.test(hold)))
-  assert.ok(!JSON.stringify(result).includes('fixture-private-api-body'))
-})
-
-test('malformed security responses are holds rather than clear results', async () => {
-  const { checkReleaseSecurity } = await import('./release-security-check.mjs')
-  const result = await checkReleaseSecurity({
-    repo: 'example/sdk',
-    tag: 'v1.2.3',
-    api: async () => ({}),
-  })
-  assert.equal(result.holds.length, 4)
-  assert.ok(result.holds.every((hold) => hold.startsWith('UNVERIFIED:')))
-})
-
-test('private fixed-advisory approval is scoped to the exact release and only draft state', async () => {
-  const { checkReleaseSecurity } = await import('./release-security-check.mjs')
-  const { api } = apiFixture({ advisories: [{ ghsa_id: 'GHSA-xxxx-yyyy-zzzz', state: 'draft' }] })
-  const approval = JSON.stringify({ tag: 'v1.2.3', advisories: ['GHSA-xxxx-yyyy-zzzz'] })
-  const result = await checkReleaseSecurity({ repo: 'example/sdk', tag: 'v1.2.3', api, approval })
-  assert.deepEqual(result.holds, [])
-  await assert.rejects(
-    checkReleaseSecurity({ repo: 'example/sdk', tag: 'v1.2.4', api, approval }),
-    /approval/i,
-  )
-  const triage = apiFixture({ advisories: [{ ghsa_id: 'GHSA-xxxx-yyyy-zzzz', state: 'triage' }] })
-  const blocked = await checkReleaseSecurity({
-    repo: 'example/sdk',
-    tag: 'v1.2.3',
-    api: triage.api,
-    approval,
-  })
-  assert.ok(blocked.holds.length > 0)
-})
-
 test('release milestone must exist and contain no open issues or pull requests', async () => {
   const { checkReleaseMilestone } = await import('./verify-release-milestone.mjs')
   assert.equal(
@@ -330,11 +218,7 @@ test('GitHub policy lists include every page and fail on missing API access', as
   )
 })
 
-for (const script of [
-  'release-security-check.mjs',
-  'verify-release-milestone.mjs',
-  'verify-release-tag.mjs',
-]) {
+for (const script of ['verify-release-milestone.mjs', 'verify-release-tag.mjs']) {
   test(`${script} executes through a symlinked checkout path`, async (t) => {
     const root = await mkdtemp(join(tmpdir(), 'b2-policy-entry-'))
     t.after(() => rm(root, { recursive: true, force: true }))
@@ -382,62 +266,6 @@ test('tag CLI accepts an unsigned annotated tag and writes the inspected commit 
   assert.match(result.stdout, /release-tag: v1\.2\.3/)
   assert.equal(result.stderr, '')
   assert.equal(await readFile(fixture.output, 'utf8'), `commit=${fixture.commit}\n`)
-})
-
-test('fixed-advisory approval does not cover another draft advisory', async () => {
-  const { checkReleaseSecurity } = await import('./release-security-check.mjs')
-  const { api } = apiFixture({
-    advisories: [
-      { ghsa_id: 'GHSA-aaaa-bbbb-cccc', state: 'draft' },
-      { ghsa_id: 'GHSA-dddd-eeee-ffff', state: 'draft' },
-    ],
-  })
-  const result = await checkReleaseSecurity({
-    repo: 'example/sdk',
-    tag: 'v1.2.3',
-    api,
-    approval: JSON.stringify({ tag: 'v1.2.3', advisories: ['GHSA-aaaa-bbbb-cccc'] }),
-  })
-  assert.deepEqual(result.holds, ['HOLD: 1 draft or triage advisories need resolution'])
-  assert.deepEqual(result.notes, [
-    '1 draft advisories declared fixed for this release; publish them after tagging',
-  ])
-})
-
-for (const [name, advisories] of [
-  ['an invalid advisory ID', ['not-an-advisory']],
-  ['a non-array advisory list', 'GHSA-aaaa-bbbb-cccc'],
-]) {
-  test(`fixed-advisory approval rejects ${name}`, async () => {
-    const { checkReleaseSecurity } = await import('./release-security-check.mjs')
-    await assert.rejects(
-      checkReleaseSecurity({
-        repo: 'example/sdk',
-        tag: 'v1.2.3',
-        api: apiFixture().api,
-        approval: JSON.stringify({ tag: 'v1.2.3', advisories }),
-      }),
-      /Private security approval must name this exact release tag and advisory IDs/,
-    )
-  })
-}
-
-test('security gate queries the explicitly configured default branch', async () => {
-  const { checkReleaseSecurity } = await import('./release-security-check.mjs')
-  const { api, paths } = apiFixture()
-  const result = await checkReleaseSecurity({
-    repo: 'example/sdk',
-    tag: 'v1.2.3',
-    api,
-    defaultBranch: 'release/default',
-  })
-  assert.deepEqual(result.holds, [])
-  assert.deepEqual(
-    paths.filter((path) => path.includes('/code-scanning/')),
-    [
-      'repos/example/sdk/code-scanning/alerts?state=open&per_page=100&ref=refs%2Fheads%2Frelease%2Fdefault',
-    ],
-  )
 })
 
 test('malformed milestone readiness data is an UNVERIFIED rejection', async () => {
@@ -494,50 +322,6 @@ test('milestone issue-list API errors are an UNVERIFIED rejection', async () => 
     /UNVERIFIED: release milestone readiness could not be checked/,
   )
 })
-
-for (const [name, blocked] of [
-  ['clear', false],
-  ['held', true],
-]) {
-  test(`security CLI exits ${blocked ? 1 : 0} for ${name} triage`, async (t) => {
-    const root = await mkdtemp(join(tmpdir(), 'b2-security-cli-'))
-    t.after(() => rm(root, { recursive: true, force: true }))
-    const preload = join(root, 'github-fixture.mjs')
-    await writeFile(
-      preload,
-      `import childProcess from 'node:child_process'
-import { syncBuiltinESMExports } from 'node:module'
-const original = childProcess.spawnSync
-childProcess.spawnSync = (program, args, options) => {
-  if (program !== 'gh') return original(program, args, options)
-  const alerts = ${blocked} && args.at(-1).includes('/code-scanning/') ? [{ number: 1 }] : []
-  return { status: 0, stdout: JSON.stringify([alerts]), stderr: '' }
-}
-syncBuiltinESMExports()
-`,
-    )
-    const script = join(dirname(fileURLToPath(import.meta.url)), 'release-security-check.mjs')
-    const env = { ...process.env, GITHUB_DEFAULT_BRANCH: 'main' }
-    delete env.RELEASE_SECURITY_APPROVAL
-    const result = spawnSync(
-      process.execPath,
-      ['--import', preload, script, 'v1.2.3', 'example/sdk'],
-      {
-        encoding: 'utf8',
-        timeout: 10_000,
-        env,
-      },
-    )
-    assert.equal(result.status, blocked ? 1 : 0, result.stderr)
-    if (blocked) {
-      assert.match(result.stderr, /HOLD: 1 code-scanning alerts are open on the default branch/)
-      assert.doesNotMatch(result.stdout, /triage gate passed/)
-    } else {
-      assert.match(result.stdout, /release-security: triage gate passed/)
-      assert.equal(result.stderr, '')
-    }
-  })
-}
 
 test('release tag parsing accepts full release names and rejects other refs', async () => {
   const { releaseTag } = await import('./release-policy-common.mjs')

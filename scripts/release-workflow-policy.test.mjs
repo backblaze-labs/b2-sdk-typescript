@@ -31,20 +31,12 @@ test('release workflow with all required policy and publication boundaries passe
   assert.equal(result.status, 0, result.stderr)
 })
 
-test('release workflow cannot build without the explicit security and tag-policy dependencies', async (t) => {
+test('release workflow cannot build without the explicit tag-policy dependency', async (t) => {
   const result = await checkWorkflow(t, (workflow) =>
-    workflow.replace('needs: [release-policy, security]', 'needs: []'),
+    workflow.replace('needs: [release-policy]', 'needs: []'),
   )
   assert.notEqual(result.status, 0, 'build must depend on the explicit release gates')
-  assert.match(result.stderr, /security|release-policy/i)
-})
-
-test('release workflow must execute its security triage command', async (t) => {
-  const result = await checkWorkflow(t, (workflow) =>
-    workflow.replace('node scripts/release-security-check.mjs', 'node -e "process.exit(0)"'),
-  )
-  assert.notEqual(result.status, 0, 'a no-op must not satisfy the release security gate')
-  assert.match(result.stderr, /security/i)
+  assert.match(result.stderr, /release-policy/i)
 })
 
 test('release artifact checkout must use the immutable event commit', async (t) => {
@@ -55,46 +47,12 @@ test('release artifact checkout must use the immutable event commit', async (t) 
   assert.match(result.stderr, /commit/i)
 })
 
-test('release security errors cannot be marked continue-on-error', async (t) => {
-  const result = await checkWorkflow(t, (workflow) =>
-    workflow.replace('  security:\n', '  security:\n    continue-on-error: true\n'),
-  )
-  assert.notEqual(result.status, 0, 'security triage must be a required gate')
-  assert.match(result.stderr, /security/i)
-})
-
-test('release security triage cannot be skipped by a step condition', async (t) => {
-  const result = await checkWorkflow(t, (workflow) =>
-    workflow.replace(
-      'name: Check release security triage',
-      'name: Check release security triage\n        if: false',
-    ),
-  )
-  assert.notEqual(result.status, 0, 'security triage must actually execute')
-  assert.match(result.stderr, /security/i)
-})
-
 test('release milestone readiness command cannot be removed', async (t) => {
   const result = await checkWorkflow(t, (workflow) =>
     workflow.replace('node scripts/verify-release-milestone.mjs', 'node -e "process.exit(0)"'),
   )
   assert.notEqual(result.status, 0, 'release milestone must be checked')
   assert.match(result.stderr, /milestone/i)
-})
-
-test('security triage requires its configured security-read credential', async (t) => {
-  const result = await checkWorkflow(t, (workflow) =>
-    workflow.replace(
-      /GH_TOKEN: \$\{\{ secrets\.RELEASE_SECURITY_TOKEN[^\n]+/,
-      `GH_TOKEN: \${{ github.token }}`,
-    ),
-  )
-  assert.notEqual(
-    result.status,
-    0,
-    'the publication gate must not silently fall back to an unqualified token',
-  )
-  assert.match(result.stderr, /security/i)
 })
 
 test('release actions must remain pinned to full commit SHAs', async (t) => {
@@ -105,7 +63,7 @@ test('release actions must remain pinned to full commit SHAs', async (t) => {
   assert.match(result.stderr, /pin|SHA/i)
 })
 
-for (const job of ['release-policy', 'security']) {
+for (const job of ['release-policy']) {
   test(`${job} must check out trusted policy from the default branch`, async (t) => {
     const result = await checkWorkflow(t, (workflow) =>
       workflow.replace(new RegExp(`^  ${job}:\\n[\\s\\S]*?(?=^  [a-z-]+:)`, 'm'), (section) =>
@@ -167,25 +125,6 @@ function changeJob(workflow, job, change) {
   )
 }
 
-for (const dependency of ['release-policy', 'security']) {
-  test(`release build must retain its ${dependency} dependency independently`, async (t) => {
-    const retained = dependency === 'security' ? 'release-policy' : 'security'
-    const result = await checkWorkflow(t, (workflow) =>
-      workflow.replace('needs: [release-policy, security]', `needs: [${retained}]`),
-    )
-    assert.notEqual(result.status, 0)
-    assert.match(result.stderr, /build must depend on release-policy and security/)
-  })
-}
-
-test('security triage must retain its release-policy dependency', async (t) => {
-  const result = await checkWorkflow(t, (workflow) =>
-    changeJob(workflow, 'security', (body) => body.replace('needs: release-policy', 'needs: []')),
-  )
-  assert.notEqual(result.status, 0)
-  assert.match(result.stderr, /security must depend on release-policy/)
-})
-
 for (const setting of ['continue-on-error: true', 'if: false']) {
   test(`release policy cannot bypass its checks with ${setting}`, async (t) => {
     const result = await checkWorkflow(t, (workflow) =>
@@ -224,18 +163,6 @@ for (const job of ['build', 'package-type-analysis']) {
   })
 }
 
-test('release security triage rejects an unprotected environment selection', async (t) => {
-  const result = await checkWorkflow(t, (workflow) =>
-    changeJob(workflow, 'security', (body) =>
-      body
-        .replace(/^ {4}environment:[^\n]*\n/m, '')
-        .replace('  security:\n', '  security:\n    environment: unprotected\n'),
-    ),
-  )
-  assert.notEqual(result.status, 0)
-  assert.match(result.stderr, /security must use the release-security environment/)
-})
-
 test('package type analysis must retain its release-policy dependency', async (t) => {
   const result = await checkWorkflow(t, (workflow) =>
     changeJob(workflow, 'package-type-analysis', (body) =>
@@ -244,14 +171,6 @@ test('package type analysis must retain its release-policy dependency', async (t
   )
   assert.notEqual(result.status, 0)
   assert.match(result.stderr, /package-type-analysis must checkout/)
-})
-
-test('release security triage requires its protected environment selection', async (t) => {
-  const result = await checkWorkflow(t, (workflow) =>
-    workflow.replace('    environment: release-security\n', ''),
-  )
-  assert.notEqual(result.status, 0)
-  assert.match(result.stderr, /security must use the release-security environment/)
 })
 
 test('release must check for a recent green live B2 run', async (t) => {

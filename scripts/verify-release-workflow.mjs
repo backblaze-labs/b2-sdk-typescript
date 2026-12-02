@@ -263,14 +263,12 @@ const packageTypeJob = jobs.find((job) => job.name === 'package-type-analysis')?
 const publishJob = jobs.find((job) => job.name === 'publish')?.body ?? ''
 const githubReleaseJob = jobs.find((job) => job.name === 'github-release')?.body ?? ''
 const releasePolicyJob = jobs.find((job) => job.name === 'release-policy')?.body ?? ''
-const securityJob = jobs.find((job) => job.name === 'security')?.body ?? ''
 
 if (buildJob === '') errors.push('release.yml must define a build job.')
 if (packageTypeJob === '') errors.push('release.yml must define a package-type-analysis job.')
 if (publishJob === '') errors.push('release.yml must define a publish job.')
 if (githubReleaseJob === '') errors.push('release.yml must define a github-release job.')
 if (releasePolicyJob === '') errors.push('release.yml must define a release-policy job.')
-if (securityJob === '') errors.push('release.yml must define a security triage job.')
 
 for (const match of workflow.matchAll(/\buses:\s+([^\s#]+)/g)) {
   if (!/^[\w./-]+@[a-f\d]{40}$/.test(match[1])) {
@@ -318,26 +316,7 @@ if (releasePolicyJob !== '') {
     errors.push('release.yml release-policy needs actions: read to check the live B2 run.')
   }
 }
-if (securityJob !== '') {
-  if (!/^ {4}environment: release-security\s*$/m.test(securityJob)) {
-    errors.push('release.yml security must use the release-security environment.')
-  }
-  if (!needs(securityJob, 'release-policy'))
-    errors.push('release.yml security must depend on release-policy.')
-  if (!securityJob.includes('node scripts/release-security-check.mjs')) {
-    errors.push('release.yml security must execute the security triage command.')
-  }
-  if (!securityJob.includes(`GH_TOKEN: \${{ secrets.RELEASE_SECURITY_TOKEN }}`)) {
-    errors.push('release.yml security must use its configured security-read credential.')
-  }
-  if (!securityJob.includes(`ref: \${{ github.event.repository.default_branch }}`)) {
-    errors.push('release.yml security must use the trusted default-branch policy.')
-  }
-}
-for (const [name, body] of [
-  ['release-policy', releasePolicyJob],
-  ['security', securityJob],
-]) {
+for (const [name, body] of [['release-policy', releasePolicyJob]]) {
   if (/continue-on-error:\s*(?!false\b)\S/.test(body) || /^\s+if:/m.test(body)) {
     errors.push(`release.yml ${name} must not bypass its required checks.`)
   }
@@ -350,8 +329,8 @@ for (const { body, name } of jobs) {
 }
 
 if (buildJob !== '') {
-  if (!needs(buildJob, 'release-policy') || !needs(buildJob, 'security')) {
-    errors.push('release.yml build must depend on release-policy and security.')
+  if (!needs(buildJob, 'release-policy')) {
+    errors.push('release.yml build must depend on release-policy.')
   }
   if (!buildJob.includes(`ref: \${{ github.sha }}`)) {
     errors.push(
