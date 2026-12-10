@@ -155,6 +155,7 @@ or internal scorecards:
 
 ## Git & commit policy
 
+- A security or bug-fix patch ships first and alone, never with a breaking change; this also applies to 0.x patches. See [RELEASE.md](RELEASE.md).
 - **Do not** run `git add/commit/push/rebase` or `gh pr create` unless the user
   explicitly asks for that action in the current turn. Edit files freely; suggest
   commands otherwise.

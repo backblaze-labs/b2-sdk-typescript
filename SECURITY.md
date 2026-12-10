@@ -8,6 +8,8 @@
 
 Once 1.0 ships, only the latest minor release will receive security patches.
 
+Per the release process, a security fix ships as its own release and is never combined with a breaking change — see [RELEASE.md](RELEASE.md).
+
 ## Reporting a vulnerability
 
 **Do not open a public issue for security vulnerabilities.**
