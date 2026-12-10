@@ -97,6 +97,8 @@ A long-lived token can be exfiltrated, so prefer trusted publishing wherever it'
 
 While below `1.0.0`, breaking changes are allowed in `minor` bumps per the standard semver convention, but call them out clearly in the changelog under a `### Changed` / `### Removed` heading.
 
+A security or bug-fix patch never ships bundled with a breaking change. If both are ready, cut the patch release first and alone; the breaking change follows in its own release. This applies pre-1.0 too — a 0.x patch (e.g. 0.7.0 -> 0.7.1) contains only the fix, nothing marked BREAKING.
+
 ---
 
 ## Changelog fragments
