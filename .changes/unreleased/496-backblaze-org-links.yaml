@@ -1,2 +1,0 @@
-kind: Fixed
-body: "Package metadata now points to <https://github.com/Backblaze/b2-sdk-typescript>, the project's home in the Backblaze organization. Old backblaze-labs URLs redirect."
