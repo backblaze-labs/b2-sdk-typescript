@@ -55,7 +55,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           ref: ${{ github.event.repository.default_branch }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.22.2
           package-manager-cache: false
@@ -114,7 +114,7 @@ jobs:
         shell: bash
         run: npm install --global --ignore-scripts "pnpm@$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '').split('+')[0]")"
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.22.2
           registry-url: 'https://registry.npmjs.org'
@@ -209,7 +209,7 @@ jobs:
         shell: bash
         run: npm install --global --ignore-scripts "pnpm@$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '').split('+')[0]")"
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           package-manager-cache: false
@@ -228,7 +228,7 @@ jobs:
       contents: read
       id-token: write # OIDC token for npm trusted publishing and provenance
     steps:
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # npm trusted publishing requires npm >= 11.5.1. The Node 24
           # toolchain carries npm 11 on GitHub-hosted runners; Node 22 can
