@@ -7,4 +7,4 @@ This is the official Backblaze B2 SDK for TypeScript (isomorphic: Node, browsers
 - Prototype pollution: dictionaries built from API responses, headers, fileInfo or query parameters must use Object.create(null).
 - ReDoS: regexes applied to caller or server input must not backtrack polynomially.
 - Simulator authorization (src/simulator): scoped keys must not be able to reach other buckets, prefixes or admin APIs; tokens must not be forgeable.
-- CI workflows: no PR-head checkout under pull_request_target, no secrets on fork PRs, destructive flags only on workflow_dispatch, pinned action SHAs.
+- CI workflows: no PR-head checkout in privileged workflows, no secrets on fork PRs, destructive flags only on workflow_dispatch, pinned action SHAs.
