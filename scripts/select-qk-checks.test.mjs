@@ -59,6 +59,39 @@ test('workflow compiles then selects explicit options with the tested pinned QK 
   }
 })
 
+test('comment job falls back when the app token cannot be minted', () => {
+  const workflow = readFileSync('.github/workflows/quality-run-demo.yml', 'utf8').replaceAll(
+    '\r\n',
+    '\n',
+  )
+  const step = workflow.match(
+    / {6}- name: Mint short-lived Quality Keeper App installation token\n([\s\S]*?)(?=\n {6}- name:)/,
+  )?.[1]
+  assert.ok(step, 'mint step exists')
+  assert.match(step, /^ {8}id: app-token$/m)
+  assert.match(step, /^ {8}continue-on-error: true$/m, 'mint failure must not stop the job')
+  assert.match(workflow, /APP_SLUG: \$\{\{ steps\.app-token\.outputs\.app-slug \}\}/)
+  assert.match(
+    workflow,
+    /GITHUB_TOKEN: \$\{\{ steps\.app-token\.outputs\.token \|\| github\.token \}\}/,
+  )
+  const script = workflow.match(
+    / {6}- name: Resolve expected comment author\n[\s\S]*? {8}run: \|\n((?: {10}.*\n)+)/,
+  )?.[1]
+  assert.ok(script, 'identity script exists')
+  for (const [slug, expected] of [
+    ['', 'github-actions[bot]'],
+    ['quality-keeper', 'quality-keeper[bot]'],
+  ]) {
+    const result = spawnSync('bash', ['-c', script.replaceAll('>> "$GITHUB_OUTPUT"', '')], {
+      encoding: 'utf8',
+      env: { ...process.env, APP_SLUG: slug },
+    })
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.stdout.trim(), `author=${expected}`)
+  }
+})
+
 test('retains the aggregate including slow tests and omits only its repeated fast command', () => {
   const options = [option('lint'), option('test'), option('test:all')]
   const selected = selectChecks(options, scripts, root)
