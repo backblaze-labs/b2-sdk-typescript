@@ -36,8 +36,9 @@ the [setup checklist](#repo-admin-setup).
 
 The change sets the tier, not the author. The `review-risk` commit status
 ([`scripts/review-risk.mjs`](../scripts/review-risk.mjs)) is posted on the PR head
-by `review-risk.yml`, which runs only from trusted triggers (`pull_request_target`,
-and `workflow_run` after each review), so a PR cannot replace the gate. It reads
+by `review-risk.yml`, which runs only via trusted `workflow_run` events after
+`Review submitted` handles PR updates, label changes, reviews and dismissals,
+so a PR cannot replace the gate. It reads
 the policy from the base branch, classifies every changed path with the first matching rule in
 [`.github/review-policy.json`](../.github/review-policy.json), and takes the PR's
 riskiest file:

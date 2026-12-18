@@ -78,3 +78,49 @@ test('only authorized, non-author human approvals of the head commit count', () 
 test('the policy lists who may approve', () => {
   assert.ok(Array.isArray(policy.authorizedReviewers) && policy.authorizedReviewers.length > 0)
 })
+
+test('dependency audit runs on PR heads with trusted base policy and conditional blocking', () => {
+  const workflow = readFileSync(
+    new URL('../.github/workflows/security.yml', import.meta.url),
+    'utf8',
+  )
+  assert.doesNotMatch(workflow, /pull_request_target/)
+  assert.match(workflow, /ref: \$\{\{ github.event.pull_request.head.sha \|\| github.sha \}\}/)
+  assert.match(workflow, /ref: \$\{\{ github.event.pull_request.base.sha \|\| github.sha \}\}/)
+  assert.match(
+    workflow,
+    /continue-on-error: \$\{\{ github.event_name == 'pull_request' && steps.dependency-changes.outputs.blocking != 'true' \}\}/,
+  )
+  assert.match(workflow, /package\\\.json\|pnpm-lock\\\.yaml\|pnpm-workspace\\\.yaml/)
+  assert.doesNotMatch(workflow, /Download pull request dependency metadata/)
+  assert.match(
+    workflow,
+    /sparse-checkout-cone-mode: false\n {10}sparse-checkout: \|\n {12}\/package\.json\n {12}\/pnpm-lock\.yaml\n {12}\/pnpm-workspace\.yaml/,
+  )
+})
+
+test('permissionless notification covers PR updates as well as submitted reviews', () => {
+  const workflow = readFileSync(
+    new URL('../.github/workflows/review-submitted.yml', import.meta.url),
+    'utf8',
+  )
+  assert.match(
+    workflow,
+    /pull_request:\n {4}branches: \[main\]\n {4}types: \[opened, reopened, synchronize, ready_for_review, labeled, unlabeled\]/,
+  )
+  assert.match(workflow, /permissions: \{\}/)
+  assert.match(workflow, /pull_request_review:/)
+  assert.doesNotMatch(workflow, /uses:/)
+})
+
+test('review status uses only workflow_run and trusted default-branch checkout', () => {
+  const workflow = readFileSync(
+    new URL('../.github/workflows/review-risk.yml', import.meta.url),
+    'utf8',
+  )
+  assert.doesNotMatch(workflow, /pull_request_target|github.event.pull_request/)
+  assert.match(workflow, /workflows: \[Review submitted\]/)
+  assert.match(workflow, /ref: \$\{\{ github.sha \}\}/)
+  assert.match(workflow, /HEAD_SHA: \$\{\{ github.event.workflow_run.head_sha \}\}/)
+  assert.match(workflow, /select\(\.headRefOid ==/)
+})

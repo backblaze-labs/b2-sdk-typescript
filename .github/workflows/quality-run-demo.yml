@@ -55,11 +55,10 @@
 name: Quality Keeper — Quality Run (advisory)
 
 on:
-  # Automatic on same-repo pull requests. This uses `pull_request` (NOT the
-  # secret-exposing `pull_request_target`). Fork PRs are handled safely by the
+  # Automatic on same-repo pull requests. Fork PRs are handled safely by the
   # per-job `if:` guard below (same-repo only) AND the preflight trust gate, so
   # untrusted fork code never runs in a job that can reach secrets or PR-write
-  # authority. See the two-job split and the pull_request_target / workflow_run
+  # authority. See the two-job split and the privileged-trigger / workflow_run
   # risks in context-layer/concepts/github-app-identity.md (#134).
   pull_request:
     branches: [main]
