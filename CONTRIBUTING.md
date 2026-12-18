@@ -10,7 +10,7 @@ We welcome contributions. This document covers setup, conventions, and the PR wo
 ## Development setup
 
 ```bash
-git clone https://github.com/backblaze-labs/b2-sdk-typescript.git
+git clone https://github.com/Backblaze/b2-sdk-typescript.git
 cd b2-sdk-typescript
 pnpm install
 pnpm build
@@ -302,7 +302,7 @@ policy lives in [`AGENTS.md`](AGENTS.md). Examples:
 
 ## Reporting issues
 
-Open an issue at https://github.com/backblaze-labs/b2-sdk-typescript/issues with:
+Open an issue at https://github.com/Backblaze/b2-sdk-typescript/issues with:
 
 - What you expected
 - What happened instead

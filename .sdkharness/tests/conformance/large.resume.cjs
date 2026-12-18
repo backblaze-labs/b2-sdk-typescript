@@ -29,7 +29,7 @@
  * unfinished file's fileId, then discards the parts it just discovered
  * (preUploaded = new Map()), so every part is re-uploaded instead of resumed.
  * Filed and open:
- * https://github.com/backblaze-labs/b2-sdk-typescript/issues/302
+ * https://github.com/Backblaze/b2-sdk-typescript/issues/302
  *
  * TARGET -- why this slug always says @simulator.
  * b2-sdk-typescript does not target a B2 realm from this harness. Every check

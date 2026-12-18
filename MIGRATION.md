@@ -120,7 +120,7 @@ replay paths without disabling server/auth/upload-URL retries.
 
 This guide covers the breaking changes introduced while aligning the SDK's
 TypeScript surface with Backblaze B2's **v4** native API (the `v0.4.0` line,
-tracked in [#193](https://github.com/backblaze-labs/b2-sdk-typescript/issues/193)).
+tracked in [#193](https://github.com/Backblaze/b2-sdk-typescript/issues/193)).
 
 Because the SDK is pre-1.0 with no stable external compatibility guarantee yet,
 the v4 response-shape corrections shipped as **direct breaking changes** rather
@@ -302,10 +302,10 @@ Enable stricter TypeScript settings and narrow before accessing these:
 - **`BucketInfo.bucketType`** widened to the open `BucketResponseType` for the
   `'shared'` and future values ([#107]).
 
-[#41]: https://github.com/backblaze-labs/b2-sdk-typescript/issues/41
-[#104]: https://github.com/backblaze-labs/b2-sdk-typescript/issues/104
-[#107]: https://github.com/backblaze-labs/b2-sdk-typescript/issues/107
-[#189]: https://github.com/backblaze-labs/b2-sdk-typescript/issues/189
-[#191]: https://github.com/backblaze-labs/b2-sdk-typescript/issues/191
-[#210]: https://github.com/backblaze-labs/b2-sdk-typescript/issues/210
-[#211]: https://github.com/backblaze-labs/b2-sdk-typescript/issues/211
+[#41]: https://github.com/Backblaze/b2-sdk-typescript/issues/41
+[#104]: https://github.com/Backblaze/b2-sdk-typescript/issues/104
+[#107]: https://github.com/Backblaze/b2-sdk-typescript/issues/107
+[#189]: https://github.com/Backblaze/b2-sdk-typescript/issues/189
+[#191]: https://github.com/Backblaze/b2-sdk-typescript/issues/191
+[#210]: https://github.com/Backblaze/b2-sdk-typescript/issues/210
+[#211]: https://github.com/Backblaze/b2-sdk-typescript/issues/211

@@ -32,7 +32,7 @@ harness-engineering layout rather than layered on top of a parallel one:
 - A proposal, for the code owners to decide, on scaling human review by risk.
 
 ## Affected users and systems
-Contributors and reviewers of `backblaze-labs/b2-sdk-typescript`; coding agents
+Contributors and reviewers of `Backblaze/b2-sdk-typescript`; coding agents
 (Claude Code and others via `AGENTS.md`); CI.
 
 ## Constraints

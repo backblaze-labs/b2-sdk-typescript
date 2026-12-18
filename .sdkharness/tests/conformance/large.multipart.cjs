@@ -32,7 +32,7 @@
  * This is a real, reported gap, not a check bug: multipart uploads never
  * write large_file_sha1 into fileInfo, so no whole-file digest is recorded
  * anywhere for a large file. Filed and open:
- * https://github.com/backblaze-labs/b2-sdk-typescript/issues/301
+ * https://github.com/Backblaze/b2-sdk-typescript/issues/301
  *
  * TARGET -- why this slug always says @simulator.
  * b2-sdk-typescript does not target a B2 realm from this harness. Every check
