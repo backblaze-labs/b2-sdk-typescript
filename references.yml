@@ -12,7 +12,7 @@ updated: "2026-09-09"
 canonical:
   repo: https://github.com/Backblaze/b2-sdk-typescript
   package: "@backblaze-labs/b2-sdk"
-  homepage: https://backblaze-labs.github.io/b2-sdk-typescript/
+  homepage: https://backblaze.github.io/b2-sdk-typescript/
   display_name: Backblaze B2 TypeScript SDK
   backlink_anchor: Backblaze B2 TypeScript SDK
 
@@ -30,7 +30,7 @@ references:
 
   - id: api-docs
     title: API reference (TypeDoc)
-    url: https://backblaze-labs.github.io/b2-sdk-typescript/
+    url: https://backblaze.github.io/b2-sdk-typescript/
     type: docs
     source: GitHub Pages
     official: true
