@@ -4,11 +4,11 @@
 
 ## Start here
 
-- [Agent guide](https://github.com/backblaze-labs/b2-sdk-typescript/blob/main/AGENTS.md)
-- [Architecture](https://github.com/backblaze-labs/b2-sdk-typescript/blob/main/ARCHITECTURE.md)
-- [Migration guide](https://github.com/backblaze-labs/b2-sdk-typescript/blob/main/MIGRATION.md)
-- [Contributing](https://github.com/backblaze-labs/b2-sdk-typescript/blob/main/CONTRIBUTING.md)
-- [Security](https://github.com/backblaze-labs/b2-sdk-typescript/blob/main/SECURITY.md)
+- [Agent guide](https://github.com/Backblaze/b2-sdk-typescript/blob/main/AGENTS.md)
+- [Architecture](https://github.com/Backblaze/b2-sdk-typescript/blob/main/ARCHITECTURE.md)
+- [Migration guide](https://github.com/Backblaze/b2-sdk-typescript/blob/main/MIGRATION.md)
+- [Contributing](https://github.com/Backblaze/b2-sdk-typescript/blob/main/CONTRIBUTING.md)
+- [Security](https://github.com/Backblaze/b2-sdk-typescript/blob/main/SECURITY.md)
 
 ## Install
 

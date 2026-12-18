@@ -17,8 +17,8 @@ Dated design docs (ADRs) for decisions that shape public API, package layout, au
 
 | ADR | Title | Status | Date | Issue |
 |---|---|---|---|---|
-| [0001](0001-partner-backup-module-architecture.md) | Partner and Computer Backup module architecture | Accepted | 2026-08-08 | [#160](https://github.com/backblaze-labs/b2-sdk-typescript/issues/160) |
-| [0002](0002-native-api-docs-drift-guardrails.md) | Native API docs drift guardrails | Accepted | 2026-08-25 | [#108](https://github.com/backblaze-labs/b2-sdk-typescript/issues/108) |
+| [0001](0001-partner-backup-module-architecture.md) | Partner and Computer Backup module architecture | Accepted | 2026-08-08 | [#160](https://github.com/Backblaze/b2-sdk-typescript/issues/160) |
+| [0002](0002-native-api-docs-drift-guardrails.md) | Native API docs drift guardrails | Accepted | 2026-08-25 | [#108](https://github.com/Backblaze/b2-sdk-typescript/issues/108) |
 
 Status values: `Proposed` · `Accepted` · `Superseded by NNNN` · `Deprecated`. Keep this table current when adding or superseding an ADR.
 

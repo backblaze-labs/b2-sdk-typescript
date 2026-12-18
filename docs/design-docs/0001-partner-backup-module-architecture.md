@@ -4,7 +4,7 @@ Status: Accepted
 
 Date: 2026-08-08
 
-Issue: [#160](https://github.com/backblaze-labs/b2-sdk-typescript/issues/160)
+Issue: [#160](https://github.com/Backblaze/b2-sdk-typescript/issues/160)
 
 ## Context
 

@@ -237,12 +237,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/backblaze-labs/b2-sdk-typescript.git"
+    "url": "git+https://github.com/Backblaze/b2-sdk-typescript.git"
   },
   "author": "Backblaze, Inc.",
-  "homepage": "https://github.com/backblaze-labs/b2-sdk-typescript#readme",
+  "homepage": "https://github.com/Backblaze/b2-sdk-typescript#readme",
   "bugs": {
-    "url": "https://github.com/backblaze-labs/b2-sdk-typescript/issues"
+    "url": "https://github.com/Backblaze/b2-sdk-typescript/issues"
   },
   "publishConfig": {
     "access": "public",

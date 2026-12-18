@@ -4,7 +4,7 @@ Status: Accepted
 
 Date: 2026-08-25
 
-Issue: [#108](https://github.com/backblaze-labs/b2-sdk-typescript/issues/108)
+Issue: [#108](https://github.com/Backblaze/b2-sdk-typescript/issues/108)
 
 ## Context
 
@@ -57,15 +57,15 @@ integration suite:
 
 Validation source and result for all three shapes: confirmed by the same-repo
 `Integration (real B2)` pull request workflow for PR
-[#271](https://github.com/backblaze-labs/b2-sdk-typescript/pull/271), run
-[#32792497383](https://github.com/backblaze-labs/b2-sdk-typescript/actions/runs/32792497383).
+[#271](https://github.com/Backblaze/b2-sdk-typescript/pull/271), run
+[#32792497383](https://github.com/Backblaze/b2-sdk-typescript/actions/runs/32792497383).
 Both credentialed matrix jobs passed:
 
-- [Node 22.18.0](https://github.com/backblaze-labs/b2-sdk-typescript/actions/runs/32792497383/job/97636785069)
+- [Node 22.18.0](https://github.com/Backblaze/b2-sdk-typescript/actions/runs/32792497383/job/97636785069)
   passed all five `native API docs drift guardrails` tests, including
   `b2_copy_file`, both `lifecycleRules` checks, and both
   `replicationConfiguration` checks.
-- [Node 24](https://github.com/backblaze-labs/b2-sdk-typescript/actions/runs/32792497383/job/97636785154)
+- [Node 24](https://github.com/Backblaze/b2-sdk-typescript/actions/runs/32792497383/job/97636785154)
   passed the same live guardrail tests.
 
 Run the following with live credentials when revalidating future native API docs

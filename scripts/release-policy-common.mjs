@@ -14,9 +14,7 @@ export function releaseTag(value = '') {
   return tag
 }
 
-export function repository(
-  value = process.env.GITHUB_REPOSITORY ?? 'backblaze-labs/b2-sdk-typescript',
-) {
+export function repository(value = process.env.GITHUB_REPOSITORY ?? 'Backblaze/b2-sdk-typescript') {
   if (!/^[\w.-]+\/[\w.-]+$/.test(value)) throw new Error('Expected an owner/repository name')
   return value
 }

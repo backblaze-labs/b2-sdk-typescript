@@ -38,9 +38,13 @@ const methods = Object.fromEntries(
 )
 
 test('llms.txt repository links resolve inside the repository', () => {
-  for (const match of text.matchAll(
-    /https:\/\/github\.com\/backblaze-labs\/b2-sdk-typescript\/blob\/main\/([^\s)#]+)/g,
-  )) {
+  const links = [
+    ...text.matchAll(
+      /https:\/\/github\.com\/Backblaze\/b2-sdk-typescript\/blob\/main\/([^\s)#]+)/g,
+    ),
+  ]
+  assert.ok(links.length > 0, 'llms.txt must contain repository links')
+  for (const match of links) {
     const path = resolve(root, decodeURIComponent(match[1]))
     assert.ok(
       path.startsWith(root + sep) && existsSync(path),

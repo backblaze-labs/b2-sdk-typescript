@@ -76,7 +76,7 @@ There is **no `NPM_TOKEN` secret to create or rotate.** The `id-token: write` pe
 If trusted publishing isn't an option (self-hosted runner, an unsupported CI provider), add an automation token:
 
 1. <https://www.npmjs.com/settings/~/tokens> → **Generate New Token → Granular Access Token**, scoped to `@backblaze-labs/*` (Read and write) + org `@backblaze-labs` (Read).
-2. `gh secret set NPM_TOKEN --repo backblaze-labs/b2-sdk-typescript --body '<token>'`
+2. `gh secret set NPM_TOKEN --repo Backblaze/b2-sdk-typescript --body '<token>'`
 3. In `release.yml`, add `env: { NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }} }` to the publish step.
 
 A long-lived token can be exfiltrated, so prefer trusted publishing wherever it's supported.
