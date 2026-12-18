@@ -1,7 +1,7 @@
 # @backblaze-labs/b2-sdk
 
 [![CI](https://github.com/Backblaze/b2-sdk-typescript/actions/workflows/ci.yml/badge.svg)](https://github.com/Backblaze/b2-sdk-typescript/actions/workflows/ci.yml)
-[![API Docs](https://github.com/Backblaze/b2-sdk-typescript/actions/workflows/docs.yml/badge.svg)](https://backblaze-labs.github.io/b2-sdk-typescript/)
+[![API Docs](https://github.com/Backblaze/b2-sdk-typescript/actions/workflows/docs.yml/badge.svg)](https://backblaze.github.io/b2-sdk-typescript/)
 [![npm](https://img.shields.io/npm/v/@backblaze-labs/b2-sdk?color=cb3837)](https://www.npmjs.com/package/@backblaze-labs/b2-sdk)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.x-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -18,7 +18,7 @@ A Backblaze-maintained TypeScript and JavaScript SDK for Backblaze B2 Cloud Stor
 
 **Zero runtime dependencies.** The core package has no `dependencies` in `package.json`.
 
-**Full API reference:** [backblaze-labs.github.io/b2-sdk-typescript](https://backblaze-labs.github.io/b2-sdk-typescript/) (generated from source on every push to `main`).
+**Full API reference:** [backblaze.github.io/b2-sdk-typescript](https://backblaze.github.io/b2-sdk-typescript/) (generated from source on every push to `main`).
 
 ## Install
 
@@ -543,7 +543,7 @@ also show GET query examples such as `b2_get_upload_url`, `b2_get_file_info`,
 for these operations, so the SDK keeps the long-standing POST shape while moving
 the path version to v4.
 
-Every export is documented with full type signatures in the [API reference](https://backblaze-labs.github.io/b2-sdk-typescript/).
+Every export is documented with full type signatures in the [API reference](https://backblaze.github.io/b2-sdk-typescript/).
 
 ## Sync filters
 

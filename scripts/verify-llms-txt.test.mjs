@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import test from 'node:test'
@@ -109,4 +110,19 @@ test('llms.txt and AGENTS.md include the optional b2-mcp link', () => {
       `${file} must include the b2-mcp link`,
     )
   }
+})
+
+test('obsolete GitHub Pages hostname is absent outside historical records', () => {
+  const oldPagesHostname = ['backblaze-labs', 'github.io/b2-sdk-typescript'].join('.')
+  const historicalRecords = (path) =>
+    path === 'CHANGELOG.md' || /^\.changes\/v[^/]+\.md$/.test(path)
+  const textFile = /\.(?:cjs|css|html|js|json|md|mjs|sh|ts|txt|xml|ya?ml)$/i
+  const trackedFiles = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
+    .split('\0')
+    .filter((path) => path && !historicalRecords(path) && textFile.test(path))
+  const matches = trackedFiles.filter((path) =>
+    readFileSync(join(root, path), 'utf8').includes(oldPagesHostname),
+  )
+
+  assert.deepEqual(matches, [], `obsolete GitHub Pages hostname found in: ${matches.join(', ')}`)
 })
